@@ -18,10 +18,14 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
+
+from . import ROOT
 
 CURVE = "coverage.jsonl"
 CURVE_EVERY_S = 30.0
@@ -171,4 +175,81 @@ def format_summary(cov: dict[str, Any], rows: list[dict[str, Any]] | None = None
         step = max(1, len(rows) // 10)
         for r in rows[::step] + ([rows[-1]] if (len(rows) - 1) % step else []):
             lines.append(f"  {r['t'] / 60:4.0f}  {r['runs']:6}  {r['corpus']:6}  {r['covered']:6}  {r['findings']:6}")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------- per-method lines
+RHINO_PKG = "org.mozilla.javascript."
+METHOD_TOOL = ROOT / "harness-java" / "tools" / "MethodCoverage.java"
+
+
+def rhino_class(name: str) -> str:
+    """`ScriptRuntime` or `regexp.NativeRegExp` (as --missed prints them) to the full class name."""
+    return name if name.startswith("org.") else RHINO_PKG + name
+
+
+def method_coverage(exec_file: Path, classes: list[str], target: str | None = None) -> list[dict[str, Any]]:
+    """Per-method line counters of `classes` (and their nested classes) from a JaCoCo .exec file.
+    The class-level report of the harness has no methods, so harness-java/tools/MethodCoverage.java
+    does the analysis (JaCoCo and Rhino are in the harness jar; the tool is run from source, no
+    build)."""
+    libs = ROOT / "harness-java" / "build" / "libs"
+    jar = libs / f"harness-{target}.jar" if target and (libs / f"harness-{target}.jar").exists() else libs / "oxpecker-harness-all.jar"
+    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    proc = subprocess.run([java, "-cp", str(jar), str(METHOD_TOOL), str(exec_file), *map(rhino_class, classes)],
+                          capture_output=True, text=True)
+    if proc.returncode:
+        raise RuntimeError(f"MethodCoverage failed: {proc.stderr.strip()[:500]}")
+    return parse_methods(proc.stdout)
+
+
+def parse_methods(text: str) -> list[dict[str, Any]]:
+    out = []
+    for ln in text.splitlines():
+        cls, name, desc, first, missed, total, entered = ln.split("\t")
+        out.append({"class": cls, "method": name, "desc": desc, "line": int(first), "missed": int(missed),
+                    "total": int(total), "entered": entered == "1"})
+    return out
+
+
+_PRIMS = {"I": "int", "J": "long", "D": "double", "Z": "boolean", "B": "byte", "C": "char", "S": "short", "F": "float"}
+
+
+def _short_desc(desc: str) -> str:
+    """A descriptor's parameter types by simple name: (Context,Scriptable,Object[])."""
+    params = desc[1:desc.index(")")]
+    out, i = [], 0
+    while i < len(params):
+        dims = 0
+        while params[i] == "[":
+            dims += 1
+            i += 1
+        if params[i] == "L":
+            j = params.index(";", i)
+            t = params[i + 1:j].rsplit("/", 1)[-1].rsplit("$", 1)[-1]
+            i = j + 1
+        else:
+            t = _PRIMS.get(params[i], params[i])
+            i += 1
+        out.append(t + "[]" * dims)
+    return "(" + ",".join(out) + ")"
+
+
+def format_methods(methods: list[dict[str, Any]], classes: list[str], *, min_missed: int = 3, limit: int = 0) -> str:
+    """For each requested class its methods (nested classes' too) with at least `min_missed` lines
+    not run, most first; `never` marks a method never entered, the line is where it starts."""
+    lines = []
+    for want in classes:
+        full = rhino_class(want)
+        mine = [m for m in methods if m["class"].split("$")[0] == full]
+        shown = sorted((m for m in mine if m["missed"] >= min_missed), key=lambda m: (-m["missed"], m["line"]))
+        miss, tot = sum(m["missed"] for m in mine), sum(m["total"] for m in mine)
+        lines.append(f"{want}: {miss} of {tot} lines never run in {len(mine)} methods; "
+                     f"{len(shown)} with >= {min_missed} missed" + (f" (first {limit})" if limit and len(shown) > limit else ""))
+        if not mine:
+            lines.append("  (no such class in the Rhino jar)")
+        for m in shown[:limit or None]:
+            owner = m["class"][len(full):].lstrip("$")
+            lines.append(f"  {m['missed']:4} of {m['total']:4}  {'never' if not m['entered'] else '     '}  "
+                         f"line {m['line']:5}  {owner + '.' if owner else ''}{m['method']}{_short_desc(m['desc'])}")
     return "\n".join(lines)

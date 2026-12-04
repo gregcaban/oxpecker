@@ -351,6 +351,16 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         if rows and summary.get("coveredProbes") and rows[-1]["covered"] > summary["coveredProbes"]:
             print("fuzz.log's progress lines predate 2026-11 (probes counted per template bucket): no curve", file=sys.stderr)
             rows = []
+    if args.methods:
+        exec_file = corpus / "coverage.exec"
+        if not exec_file.exists():
+            print(f"no {exec_file}: per-method coverage needs the run's JaCoCo checkpoint", file=sys.stderr)
+            return 1
+        target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else None
+        classes = [c for c in args.methods.split(",") if c]
+        print(coverage.format_methods(coverage.method_coverage(exec_file, classes, target), classes,
+                                      min_missed=args.methods_min, limit=args.methods_limit))
+        return 0
     finished = summary.get("coverage")
     if finished and not approximate and rows and rows[-1].get("time", 0) <= last.stat().st_mtime + 1:
         cov = finished                                   # the run is over: its own report
@@ -364,6 +374,8 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else None
         with HarnessClient(quiet=True, coverage=True, target=target) as client:
             client.coverage_load(str(exec_file))
+            for other in sorted(corpus.glob("coverage.exec.*")):   # a run that died before merging its mode JVMs' stores
+                client.coverage_load(str(other))
             cov = {**coverage.jar_coverage(client.coverage_report()), "curve": cov.get("curve")}
         print(f"(analysed {exec_file} on Rhino {target or 'default'})", file=sys.stderr)
     if not rows and not cov.get("lines", [0, 0])[1]:
@@ -804,6 +816,11 @@ def main(argv: list[str] | None = None) -> int:
     cv.add_argument("--missed", type=int, default=15, help="classes with the most lines never run to list")
     cv.add_argument("--no-analyse", dest="analyse", action="store_false",
                     help="do not start a harness to analyse coverage.exec when the run recorded no line/branch counts")
+    cv.add_argument("--methods", metavar="CLASS[,CLASS...]",
+                    help="instead of the summary: these classes' methods by lines never run (names as --missed prints "
+                         "them: ScriptRuntime, regexp.NativeRegExp); analysed from coverage.exec by harness-java/tools/MethodCoverage.java")
+    cv.add_argument("--methods-min", type=int, default=3, help="with --methods: hide methods with fewer lines missed")
+    cv.add_argument("--methods-limit", type=int, default=0, help="with --methods: at most N methods per class (0: all)")
     cv.set_defaults(fn=cmd_coverage)
 
     jd = sub.add_parser("judge", help="which side of a finding agrees with the spec: Rhino vs engine262")
