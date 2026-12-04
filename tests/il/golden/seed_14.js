@@ -1,72 +1,70 @@
 // [builtin_object_instance]
 var o1 = new Date();
-// [string]
-let s2 = "Ë·";
-// [builtin_function]
-var f3 = parseFloat;
 // [integer]
-const n5 = 0b1000110011000001;
-// [element_retrieval]
-var v6 = o1[2];
-__probe("step", v6, n5, f3, s2, o1);
-// [reassignment]
-var v7 = s2;
-__probe("step", v7, v6, n5, f3, s2, o1);
+let n5 = 0b1000110011000001;
+// [object_static]
+var arr7 = Object.values(o1);
+__probe("step", arr7, n5, o1);
+// [type_test]
+const s8 = typeof n5;
+var b10 = s8 === "string";
+__probe("step", b10, s8, arr7, n5, o1);
 // [builtin_object_instance]
-new Map();
-__probe("step", v7, v6, n5, f3, s2, o1);
-// [proxy]
-var o10 = { getOwnPropertyDescriptor: Map };
-let f11 = Proxy;
-let o12 = new f11(o1, o10);
-__probe("step", o12, f11, o10, v7, v6, n5);
-// [reassignment]
-v7 = s2;
-__probe("step", o12, f11, o10, v7, v6, n5);
-// [super_property_update]
-var o14 = {
-    __proto__: o10,
-    m() {
-        super[10] += n5;
-    },
-};
-var v16 = o14["m"]();
-__probe("step", v16, o14, o12, f11, o10, v7);
-// [plain_function]
-var f18 = function (p19, ...p20) {
-    p20.length *= v16;
-    o12.valueOf = ArrayBuffer;
-    return true;
-};
-var b21 = f18(v6, o14);
-__probe("step", f18, v16, o14, o12, f11, o10);
-function f22(p23, p24, p25, p26) {
-    return Date;
+const f12 = Array;
+let arr13 = new f12(2);
+__probe("step", arr13, f12, b10, s8, arr7, n5);
+// [element_assignment]
+o1[3] = arr7;
+__probe("step", arr13, f12, b10, s8, arr7, n5);
+// [number_computation]
+var b17 = !4294967295;
+var n18 = -b17;
+var b19 = !arr7;
+var n20 = s8 * 4294967295;
+b10 % n18;
+let v22 = b19 + n20;
+let b23 = !n20;
+__probe("step", b23, v22, n20, b19, n18, b17);
+function f24(p25, p26) {
+    p25--;
+    const s28 = "length";
+    var o30 = {
+        __proto__: arr7,
+        m() {
+            super.length -= n18;
+        },
+    };
+    let v32 = o30["m"]();
+    const n33 = 0o171600;
+    p26 = Date;
+    const f34 = Date;
+    const n36 = 12;
+    const o37 = new f34(1970, n36);
+    var o38 = o37;
+    let v39 = v32[10];
+    return b10;
 }
-for (let i28 = 0; i28 < 100; i28++) {
-    let f30 = f22(n5, f3, n5, o1);
+for (let i40 = 0; i40 < 10; i40++) {
+    let b42 = f24(arr13, s8);
 }
-__probe("warm", f22, b21, f18, v16, o14, o12);
-// [complex_for_loop]
-for (let [i34, i35] = (() => {
-    var n32 = 0;
-    const n33 = 1;
-    return [n32, n33];
-})(); i34 < i35; (() => {
-    var n39 = i34++;
-    i35--;
-})()) {
-    v6.then = f3;
-}
-__probe("step", f22, b21, f18, v16, o14, o12);
-// [array]
-const arr44 = [o10, n5, b21, "m", v16];
-__probe("step", arr44, f22, b21, f18, v16, o14);
-// [chained_reassignments]
-v7 = f18;
-f18 = v7;
-__probe("step", arr44, f22, b21, f18, v16, o14);
-// [function_call]
-let s45 = Date(ArrayBuffer);
-__probe("step", s45, arr44, f22, b21, f18, v16);
-f22(n5, f3, v6, o10);
+__probe("warm", f24, b23, v22, n20, b19, n18);
+const n45 = 8;
+var n46 = 4503599627370496.0;
+var n47 = n46 << 2;
+var n48 = Math.trunc(n47);
+const b49 = !n47;
+2 - n48;
+Math.max(n48, b17);
+__probe("step", b49, n48, n47, n46, n45, f24);
+// [do_while_loop]
+const n52 = 0;
+var n53 = n52;
+do {
+    n53++;
+} while ((() => {
+    let n56 = 5;
+    return n53 < n56;
+})());
+__probe("step", n53, n52, b49, n48, n47, n46);
+var b58 = f24(Math, "Ë·");
+__probe("changed", b58, n53, n52, b49, n48, n47);

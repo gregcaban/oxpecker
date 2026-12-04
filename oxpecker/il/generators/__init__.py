@@ -3,4 +3,4 @@ registry; `oxpecker.il.templates` imports it. Files translated from Fuzzilli car
 attribution header; each generator's `source=` names the Swift definition it follows."""
 
 from . import values, operations, control, calls, objects, compiler, java, continuations  # noqa: F401  (registration)
-from . import regexp  # noqa: F401  (registration)
+from . import regexp, promises, builtins  # noqa: F401  (registration)

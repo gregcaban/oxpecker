@@ -1,99 +1,65 @@
 // [builtin_object_instance]
-var arr2 = new Array(8);
-// [bigint]
-const big3 = 10n;
-// [builtin_object_instance]
+var f1 = Array;
+var arr2 = new f1(8);
 let f4 = WeakMap;
-const o5 = new f4();
+var o5 = new f4();
 // [typed_array]
-var o8 = new Float64Array(37);
-__probe("step", o8, o5, f4, big3, arr2);
-// [repeat_loop]
-for (var i9 = 0; i9 < 23; i9++) {
-    let v11 = o5.__proto__;
-}
-__probe("step", o8, o5, f4, big3, arr2);
-// [builtin_object_instance]
-const f12 = Date;
-new f12();
-__probe("step", f12, o8, o5, f4, big3, arr2);
-// [int_array]
-let arr14 = [-1, 3, 1, 7, 4, 2147483647, 3221225471, 7, 10, 8];
-__probe("step", arr14, f12, o8, o5, f4, big3);
-// [number_computation]
-const o15 = Math;
-var n17 = Array >>> Array;
-var b18 = !f4;
-let n19 = -n17;
-!b18;
-let n21 = o15.abs(n19);
-let b22 = !n19;
-let n23 = ~b22;
-__probe("step", n23, b22, n21, n19, b18, n17);
-// [array]
-const arr24 = [n21, b22, Array, o15, 8];
-__probe("step", arr24, n23, b22, n21, n19, b18);
-// [builtin]
-const f26 = eval;
-__probe("step", f26, arr24, n23, b22, n21, n19);
-function f27(p28, ...p29) {
-    let b30 = arr2.includes();
-    const f31 = Symbol;
-    const s32 = " 1";
-    f31(s32);
-    const n34 = p29 << s32;
-    const n36 = 1.5 >>> (b18 ^ 1.5);
-    var o38 = {
-        __proto__: arr24,
-        m() {
-            super[1] = f4;
-        },
-    };
-    let s39 = "m";
-    let v40 = o38[s39]();
-    var arr41 = [o8, p29, p28];
-    return arr14;
-}
-for (let i42 = 0; i42 < 100; i42++) {
-    var arr44 = f27(arr14, Float64Array);
-}
-__probe("warm", f27, f26, arr24, n23, b22, n21);
-// [java_numeric_pipeline]
-var f46 = function (p47, p48) {
-    let n49 = p47 + p48;
-    var n50 = n49;
-    const s52 = J.typeOf(n50);
-    var n53 = n50 * p47;
-    n50 = n53;
-    const s55 = J.typeOf(n50);
-    n50++;
-    let s57 = J.typeOf(n50);
-    var v58 = J.echo(n50);
-    return [s52, s55, s57, v58, J.over(n50)];
+let n7 = 37;
+var o8 = new Float64Array(n7);
+__probe("step", o8, n7, o5, f4, arr2, f1);
+// [negative_zero]
+var n10 = 0;
+const n12 = -0;
+const n14 = 0;
+let n15 = n10 * n14;
+var b16 = Object.is(n15, n12);
+const b17 = b16;
+var f18 = function (p19) {
+    var n21 = 7;
+    var n22 = n21 * p19;
+    n21 = n22;
+    const n24 = 0;
+    const n25 = n21 * n24;
+    const b28 = Object.is(n25, -0);
+    return b28;
 };
-var n61 = 128;
-let arr65 = f46(-n61, -256);
-const arr66 = arr65;
-let n67 = 3;
-const arr69 = f46(n67, 3);
-const arr70 = arr69;
-const n71 = 0.0;
-let arr72 = f46(n71, arr24);
-const arr73 = arr72;
-__probe("step", arr73, arr72, n71, arr70, arr69, n67);
-// [java_overload]
-var o74 = J;
-try {
-    var s76 = o74.over(n67);
-} catch (e77) {
-    var v79 = e77.name;
+const n30 = -1;
+const b32 = f18(n30);
+__probe("step", b32, n30, f18, b17, b16, n15);
+// [element_assignment]
+arr2[1] = n12;
+__probe("step", b32, n30, f18, b17, b16, n15);
+function f33(p34, p35) {
+    const b36 = n7 > 0;
+    var n37 = b36 ? n7 : 0;
+    var n39 = ([2147483647, 3221225471, 7, 10, 8, -7, 255, 127, 4])[0];
+    n10 = 1;
+    const v41 = o5 ?? n7;
+    [n37, n39, f1, f18, 8];
+    return n39;
 }
-__probe("step", o74, arr73, arr72, n71, arr70, arr69);
-// [property_configuration]
-o8[arr2];
-Object.defineProperty(arr24, "length", { configurable: true, get: f27, set: f12 });
-__probe("step", o74, arr73, arr72, n71, arr70, arr69);
-// [builtin_object_instance]
-new WeakMap();
-__probe("step", o74, arr73, arr72, n71, arr70, arr69);
-f27(arr72, f46);
+for (let i44 = 0; i44 < 100; i44++) {
+    f33(n30, f1);
+}
+__probe("warm", f33, b32, n30, f18, b17, b16);
+// [primitive_method_call]
+let s48 = ("").concat(0);
+__probe("step", s48, f33, b32, n30, f18, b17);
+// [computed_property_retrieval]
+n30.toSource(s48);
+var v50 = o8[0];
+__probe("step", v50, s48, f33, b32, n30, f18);
+// [integer]
+let n52 = 0b110111101;
+__probe("step", n52, v50, s48, f33, b32, n30);
+// [super_property_update]
+var o54 = {
+    __proto__: arr2,
+    m() {
+        super.__proto__ ??= n30;
+    },
+};
+let s55 = "m";
+const v56 = o54[s55]();
+__probe("step", v56, s55, o54, n52, v50, s48);
+f33(n15, f1);

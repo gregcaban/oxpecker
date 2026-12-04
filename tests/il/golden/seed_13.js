@@ -1,105 +1,66 @@
 // [builtin_object_instance]
-const f0 = WeakSet;
+let f0 = WeakSet;
 var o1 = new f0();
 // [string]
 let s2 = "-0";
-// [update]
-let v3 = o1;
-v3 %= v3;
-__probe("step", v3, s2, o1, f0);
-// [integer]
-let n4 = 0b1010000011001100;
-__probe("step", n4, v3, s2, o1, f0);
+// [callback_property]
+o1.valueOf = f0;
+__probe("step", s2, o1, f0);
+// [direct_call_arity]
+function f3(p4, p5) {
+    var b7 = p4 === undefined;
+    const n8 = 1;
+    return b7 ? -n8 : p4;
+}
+let arr11 = [];
+const arr12 = arr11;
+function f15() {
+    return f3(1000, 256);
+}
+var v17 = f15();
+const n18 = arr12.push(v17);
+const v20 = f3(9007199254740992.0);
+const n21 = arr12.push(v20);
+var v22 = f3(1000, 256, v20);
+const n23 = arr12.push(v22);
+let v24 = f3();
+arr12.push(v24);
+var f26 = function (p27, p28) {
+    var v30 = p27 * 2;
+    const n31 = 0;
+    var v32 = p28 | n31;
+    return v30 + v32;
+};
+f3 = f26;
+var n35 = arr12.push(f15());
+__probe("step", n35, f26, v24, n23, v22, n21);
 // [reassignment]
-v3 = n4;
-__probe("step", n4, v3, s2, o1, f0);
-// [unbound_function_call]
-var f5 = f0.bind(o1);
-__probe("step", f5, n4, v3, s2, o1, f0);
-// [number_computation]
-var n6 = s2 / f5;
-let n9 = 255;
-let n10 = 1.7976931348623157e+308;
-const n11 = Math.round(o1);
-var n12 = Math.abs(n9);
-var n13 = Math.floor(f0);
-var n14 = Math.min(n9, f0);
-let n15 = Math.floor(f0);
-var n16 = -n15;
-var n17 = -5;
-__probe("step", n15, n14, n13, n12, n11, n10);
-// [reassignment]
-v3 = n9;
-__probe("step", n17, n16, n15, n14, n13, n12);
-function f18(p19, p20, p21) {
-    p20.m = n16;
-    const n25 = Math.max(Math.sqrt(5), n14);
-    var n26 = 5 / 5;
-    const n27 = n26 && n17;
-    +n14;
-    Math.imul(n26, n25);
-    return n13;
+f26 = f3;
+__probe("step", n35, f26, v24, n23, v22, n21);
+var arr36 = [1000.0, 1.5, 0.1, 1000000000000.0, 1.0, 0.1, 1.5, 0.5, 9007199254740992.0, 1e-15];
+function f37(p38, p39) {
+    var n40 = +s2;
+    return n23;
 }
-function f30(p31, p32, p33, p34) {
-    v3 += n9;
-    o1.done %= 5;
-    const n35 = n12 + n4;
-    var f36 = function (p37) {
-        let n40 = p37 + 1;
-        [n40, p37];
-        var v46 = __pause(undefined);
-        n40 = n40 * 2;
-        var arr49 = [v46, n40];
-        return arr49;
-    };
-    const arr50 = f36(5);
-    var arr51 = arr50;
-    var f52 = function (p53, p54) {
-        let n55 = 1;
-        var n56 = n55;
-        let n57 = 7;
-        var n58 = n57;
-        n56 = p53 >>> 0;
-        var n61 = 2;
-        var n62 = p53 ** n61;
-        n56 = n62;
-        var n63 = p54 * n56;
-        n56 = n63;
-        let n64 = n56 % p54;
-        n58 = n64;
-        return n56 + n58;
-    };
-    var f66 = function (p67, p68) {
-        let o69 = arguments;
-        let n71 = o69.length;
-        var n73 = 1;
-        var n74 = 7;
-        var n75 = n74;
-        const n76 = 0;
-        n73 = p67 >>> n76;
-        let n78 = 2;
-        n73 = p67 ** n78;
-        var n80 = p68 * n73;
-        n73 = n80;
-        n75 = n73 % p68;
-        const n82 = n73 + n75;
-        return n82;
-    };
-    const n83 = 0;
-    var n84 = f52(n83, s2);
-    let n85 = f66(n83, s2);
-    var arr86 = [n84, n85];
-    let arr87 = arr86;
-    f36 /= f36;
-    return arr86;
+function f41(p42, p43, p44, p45) {
+    var b46 = f37 instanceof p44;
+    o1[p44] = f0;
+    let arr47 = [b46, f0, v17, n21];
+    var n50 = 256;
+    const n52 = Math.max(Math.sqrt(v20), n35);
+    var v53 = v20 / v20;
+    var v54 = v53 && p44;
+    const n55 = +n35;
+    Math.imul(v53, n52);
+    return f26;
 }
-for (let i88 = 0; i88 < 100; i88++) {
-    f18(s2, Math, o1);
+for (let i57 = 0; i57 < 100; i57++) {
+    let n59 = f37(n18, arr11);
 }
-for (let i91 = 0; i91 < 100; i91++) {
-    f30(f5, n6, n15, 5);
+for (let i60 = 0; i60 < 100; i60++) {
+    var f62 = f41(arr36, f3, f37, arr12);
 }
-__probe("warm", f30, f18, n17, n16, n15, n14);
-f30(f30, Math, n4, n13);
-let n95 = f18(s2, Math, n11);
-__probe("end", n95, f30, f18, n17, n16, n15);
+__probe("warm", f41, f37, arr36, n35, f26, v24);
+f41(f37, v24, v24, o1);
+const n64 = f37(v22, arr11);
+__probe("end", n64, f41, f37, arr36, n35, f26);

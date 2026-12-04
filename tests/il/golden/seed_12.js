@@ -1,62 +1,59 @@
 // [builtin_object_instance]
 var f0 = Object;
 var o1 = new f0();
+// [integer]
+var n2 = 0o400000000000000000;
+// [builtin_function]
+let f3 = parseFloat;
 // [boolean]
 let b5 = false;
-// [string]
-let s6 = "ã\u0015\u0007";
-__probe("step", s6, b5, o1, f0);
-// [unary]
-let n7 = 0o400000000000000000;
-n7--;
-__probe("step", n7, s6, b5, o1, f0);
+__probe("step", b5, f3, n2, o1, f0);
+// [update]
+var n7 = n2;
+n7 ^= n2;
+__probe("step", n7, b5, f3, n2, o1, f0);
 // [symbol]
-let f9 = Symbol;
-var s10 = "\"";
-f9(s10);
-__probe("step", s10, f9, n7, s6, b5, o1);
-function f12(p13, p14, p15) {
-    var o17 = {
+let s9 = "\"";
+let v10 = Symbol(s9);
+__probe("step", v10, s9, n7, b5, f3, n2);
+function f11(p12, p13, p14) {
+    var o16 = {
         __proto__: o1,
         m() {
             super.b >>= 2.2250738585072014e-308;
         },
     };
-    o17["m"]();
-    var n20 = f9 & 2.2250738585072014e-308;
-    for (let i21 in o1) {
-        o1["m"] -= p15;
-        var f24 = function (p25, p26) {
-            let n28 = p25 + p26;
-            const s30 = J.typeOf(n28);
-            n28 = n28 / p25;
-            const s33 = J.typeOf(n28);
-            n28++;
-            const s35 = J.typeOf(n28);
-            let v36 = J.echo(n28);
-            var arr38 = [s30, s33, s35, v36, J.over(n28)];
-            return arr38;
+    var s17 = "m";
+    o16[s17]();
+    var n19 = Symbol & 2.2250738585072014e-308;
+    try {
+    } finally {
+        var f20 = function (p21, p22, ...p23) {
+            var n25 = 16;
+            let n27 = 1000000000.0;
+            ~n25;
+            let n29 = Math.min(3, o1);
+            const n30 = Math.abs(n27);
+            var n31 = +o1;
+            n25 + n27;
+            n19 || n19;
+            return f0;
         };
-        const n40 = 0.1;
-        const v42 = f24(4294967295, n40);
-        var n44 = 3;
-        let v45 = f24(2, n44);
-        const v46 = v45;
-        let n47 = 1.5;
-        const v49 = f24(n47, v46);
+        let f34 = f20(p12, b5, f20);
+        parseInt(o1);
     }
-    p13 = "m";
-    var n51 = 0;
-    return n51;
+    p13.has &= n19;
+    var n38 = 0;
+    return 0;
 }
-for (let i52 = 0; i52 < 100; i52++) {
-    let n54 = 13;
-    var b55 = i52 == n54;
-    if (b55) {
-        o1[b55] = n54;
-        delete o1[0];
-        [parseFloat, f12];
+for (let i39 = 0; i39 < 10; i39++) {
+    var n42 = i39 % 10;
+    let b44 = n42 == 0;
+    if (b44) {
+        let v46 = o1.__proto__;
+        var o47 = J;
+        const s49 = o47.typeOf(10);
     }
-    f12(s10, o1, 2.2250738585072014e-308);
+    f11(s9, o1, 10);
 }
-__probe("end", f12, s10, f9, n7, s6, b5);
+__probe("end", f11, v10, s9, n7, b5, f3);

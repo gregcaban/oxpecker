@@ -5,15 +5,14 @@ var v2 = f0("");
 const o4 = new WeakSet();
 // [null]
 const v5 = null;
-// [update]
-let v6 = v2;
-v6 <<= v2;
-__probe("step", v6, v5, o4, v2, f0);
+// [computed_property_assignment]
+o4[""] = "";
+__probe("step", v5, o4, v2, f0);
 // [builtin]
-var f7 = encodeURIComponent;
-__probe("step", f7, v6, v5, o4, v2, f0);
+var f6 = encodeURIComponent;
+__probe("step", f6, v5, o4, v2, f0);
 // [trivial_function]
-var f8 = function () {
-    return v5;
+var f7 = function () {
+    return o4;
 };
-__probe("step", f8, f7, v6, v5, o4, v2);
+__probe("step", f7, f6, v5, o4, v2, f0);

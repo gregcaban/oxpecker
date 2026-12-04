@@ -1,61 +1,78 @@
-// [bigint]
-const big0 = 17n;
 // [symbol]
-let f1 = Symbol;
-let s2 = "'";
-f1(s2);
-var f4 = Symbol;
-const s5 = "1";
-// [null]
-f4.for(s5);
-Symbol.hasInstance;
-var v9 = null;
-__probe("step", v9, s5, f4, s2, f1, big0);
+const f1 = Symbol;
+f1("'");
+var v6 = Symbol.for("1");
+let f7 = Symbol;
+var v8 = f7.hasInstance;
+__probe("step", v8, f7, v6, f1);
 // [number_computation]
-let n12 = 4;
+const n12 = 4;
 var n13 = Math.pow(n12, n12);
-var n14 = ~f1;
+const n14 = ~f1;
 !n14;
-var b16 = !n13;
-~n12;
-__probe("step", n14, n13, n12, v9, s5, f4);
+let b16 = !n13;
+const n17 = ~n12;
+__probe("step", n17, b16, n14, n13, n12, v8);
 // [binary]
-const n18 = s2 | b16;
-__probe("step", n18, b16, n14, n13, n12, v9);
-// [repeat_loop]
-for (var i19 = 0; i19 < 62; i19++) {
+let n18 = "'" | b16;
+__probe("step", n18, n17, b16, n14, n13, n12);
+// [int32_boundary_arith]
+var f19 = function (p20) {
+    const n21 = 1073741824;
+    let n22 = n21;
+    n22++;
+    var n25 = n22 | 0;
+    var n26 = 0;
+    let n27 = n22 >>> n26;
+    let n28 = 0;
+    return [n22, n25, n27, n22 === (n22 | n28)];
+};
+var n32 = 1;
+var n33 = 0.5;
+var n34 = 2147483647;
+let arr36 = f19("1");
+var arr37 = arr36;
+__probe("step", arr37, arr36, n34, n33, n32, f19);
+function f38(p39, p40, ...p41) {
+    const n42 = 9.007199254740992e15;
+    arr36.length = v8;
+    p41 += arr37;
+    var v43 = Math[7];
+    let n46 = 0;
+    do {
+        0b11111111111111111111111111111111 ?? v43;
+        n46++;
+    } while ((() => {
+        const b51 = n46 < 2;
+    return b51;
+})());
+    return v6;
 }
-__probe("step", n18, b16, n14, n13, n12, v9);
-// [type_test]
-const s21 = typeof n13;
-var b23 = s21 === "symbol";
-__probe("step", b23, s21, n18, b16, n14, n13);
-// [number_computation]
-var n27 = ~3221225472;
-var n28 = -3221225472;
-var n29 = ~Math;
-var n30 = Math.min(Math, n27);
-+n28;
-3.0 >> n29;
-var n33 = Math.abs(n30);
-__probe("step", n33, n30, n29, n28, n27, b23);
-function f34(p35, p36) {
-    let n37 = Symbol % n14;
-    p36 = s2;
-    p35 %= p35;
-    return n12;
+function f52(p53, p54, p55, p56) {
+    var v57 = arr36[p54];
+    var n58 = 0x2f;
+    arr36[7];
+    var s60 = arr36.toSource();
+    if (p54 !== f19) {
+        var n63 = 3221225471;
+        if (b16) {
+            throw p54;
+        }
+    } else {
+        var f66 = Date;
+        const s67 = "Tue Mar 05 2024 10:20:30 GMT-0800 (PST)";
+        var n69 = f66.parse(s67);
+    }
+    const s70 = "";
+    return v8;
 }
-function f39(p40, p41, p42, p43) {
-    p42[0] %= n18;
-    return p43;
+for (let i71 = 0; i71 < 10; i71++) {
+    var v73 = f38(n17, n13, arr36);
 }
-for (let i45 = 0; i45 < 100; i45++) {
-    f34(s2, s2);
+for (let i74 = 0; i74 < 10; i74++) {
+    f52("1", "1", 0b11111111111111111111111111111111, arr37);
 }
-for (let i48 = 0; i48 < 100; i48++) {
-    f39(s2, s21, Math, Math);
-}
-__probe("warm", f39, f34, n33, n30, n29, n28);
-var o51 = f39(s21, s2, Math, Math);
-let n52 = f34(s2, s2);
-__probe("end", n52, o51, f39, f34, n33, n30);
+__probe("warm", f52, f38, arr37, arr36, n34, n33);
+let v77 = f52("'", "1", n17, n12);
+const v78 = f38(n34, n34, Math);
+__probe("end", v78, v77, f52, f38, arr37, arr36);

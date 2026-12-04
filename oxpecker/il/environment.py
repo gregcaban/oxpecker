@@ -671,6 +671,26 @@ INTERESTING_FLOATS: tuple[float, ...] = (
 )
 INTERESTING_STRINGS: tuple[str, ...] = ("", "a", "0", "1", "-0", "10", "abc", "1e3", " 1", "x", "length", "undefined",
                                         "NaN", "true", "é", "😀", "\ud800", "\n", "\\", "\"", "'")
+# Text the builtin generators hand to parsers and formatters (il/generators/builtins.py): strings in the
+# shapes each parser branches on, valid and not. Data for string literals, never code.
+DATE_TEXTS = ("2024-02-29", "2024-02-29T12:34:56Z", "2024-02-29T12:34:56.789+05:30", "2023-02-29", "1970-01-01T00:00:00.000Z",
+              "+275760-09-13T00:00:00.000Z", "-000001-01-01T00:00:00Z", "2024-13-01", "2024-01-01T24:00:00Z", "2024",
+              "2024-06", "Thu, 01 Jan 1970 00:00:00 GMT", "Feb 29 2024 10:00:00 GMT+0100", "1/2/2003", "12/31/1999 23:59:59",
+              "Jan 1 2000", "1 January 2000 12:00 UTC", "Tue Mar 05 2024 10:20:30 GMT-0800 (PST)", "2024-02-29 12:34",
+              "2024-02-29T12:34", "T12:00", "", "yesterday", "0", "99", "2024-02-29T12:34:56.1234567Z", "24 Feb 29",
+              "Sat, 30 Feb 2024 00:00:00 GMT", "12:30 PM 1/1/2000", "Mon Jan 01 2000 00:00:00 GMT+0000 (UTC)")
+JSON_TEXTS = ('{"a":1,"b":[1,2,{"c":null}]}', '[1,"2",true,null,-0,1e3,0.5]', '"\\ud800\\n\\u0041"', "1e400", '{"__proto__":1,"a":{"b":{"c":[]}}}',
+              " [ ] ", '{"a":1,"a":2}', "null", "-0", '[[[[[]]]]]', '{"0":0,"length":1}', '"x"', "{", "[1,]", "{'a':1}", "01", "",
+              '{"a":1}x', '"\\x41"', "[1 2]", '{"a"}', "NaN", "\t\n 1 ", '{"k":"\\"\\\\\\/\\b\\f\\r\\t"}')
+ENCODED_TEXTS = ("a b", "%41%62", "%E4%B8%AD", "%F0%9F%98%80", "ü/?:@&=+$,#", ";/?:@&=+$,#-_.!~*'()", "%2F%3f%23", "%u0041%u00e9",
+                 "😀é中", "%", "%4", "%zz", "%C3", "%E4%B8", "%FF", "\ud800", "a%20b%2", "%25", "+", "%ED%A0%80")
+NUMBER_TEXTS = ("0x1F", " 12px", "1e3", "-0", "Infinity", "-Infinity", ".5", "5.", "0b101", "0o17", "1_000", "0.0000001",
+                "123456789012345678901234567890", "+.e1", "1e-7", "  \n42  ", "0x", "1e", "९", "1,5", "0X1f", "-0x10", "1e400",
+                "4.9e-324", "9007199254740993", "", " ", "infinity", "+1", "1.7976931348623159e308", "0.1e-1", "Zz")
+NORMAL_FORMS = ("NFC", "NFD", "NFKC", "NFKD", "nfc", "")
+TEXTS = ("abc", "Hello, World", "  padded \t", "é́ﬃÅ", "😀a😀", "\ud83d", "a\ud800b", "İstanbul ǅ ß", "aXbXc", "x", "",
+         "0123456789", "line1\nline2", "тест", "a-b_c d")
+GENERATOR_STEPS: tuple[str, ...] = ("next", "next", "next", "return", "throw")   # method names of a generator object
 JS_TYPE_NAMES: tuple[str, ...] = ("undefined", "boolean", "number", "string", "symbol", "function", "object", "bigint")
 INTERESTING_KEYS: tuple[Key, ...] = _INTERESTING_KEY_NAMES
 ORDINARY_KEYS: tuple[Key, ...] = tuple(k for k in INTERESTING_KEYS if k.kind is KeyKind.ORDINARY)

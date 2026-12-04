@@ -1,86 +1,85 @@
+// [undefined]
+var v1 = undefined;
 // [binary]
-let n2 = undefined ** 0.5;
-__probe("step", n2);
+const n2 = v1 ** 0.5;
+__probe("step", n2, v1);
 // [chained_reassignments]
 let n3 = 0.5;
-__probe("step", n3, n2);
+__probe("step", n3, n2, v1);
 // [binary]
-var n4 = undefined | 0.5;
-__probe("step", n4, n3, n2);
-// [trivial_function]
-n4 || undefined;
-var f6 = function () {
-    return n4;
-};
-__probe("step", f6, n4, n3, n2);
+v1 | 0.5;
+var n5 = v1 - n2;
+__probe("step", n5, n3, n2, v1);
 // [builtin_object_instance]
-var o8 = new Date();
-// [computed_method_call]
-let s9 = "getFullYear";
-var v10 = o8[s9]();
-__probe("step", v10, s9, o8, f6, n4, n3);
-// [typed_array]
-const n12 = 29;
-var o13 = new Uint8Array(n12);
-__probe("step", o13, n12, v10, s9, o8, f6);
-// [computed_super_property]
-var o15 = {
-    __proto__: o8,
-    m() {
-        super[v10] = o8;
-    },
-};
-var v17 = o15["m"]();
-__probe("step", v17, o15, o13, n12, v10, s9);
-function f18(p19, p20, p21, p22) {
-    const n23 = 0x1fffffffffffff;
-    var o26 = {
-        __proto__: p22,
-        m() {
-            const v25 = super.toString(Date, Uint8Array);
-        },
+let n6 = 7;
+var f7 = Array;
+var arr8 = new f7(n6);
+// [element_retrieval]
+const v9 = arr8[7];
+__probe("step", v9, arr8, f7, n6, n5, n3);
+function f10(p11, p12, p13, p14) {
+    var n16 = 0;
+    do {
+        let o18 = Math;
+        const n19 = 255;
+        var n21 = o18 >> n16;
+        const n22 = o18.trunc(n16);
+        n3 + n16;
+        n19 >>> n3;
+        n16++;
+    } while ((() => {
+        const n26 = 5;
+        var b27 = n16 < n26;
+    return b27;
+})());
+    var f28 = function () {
+        return n2;
     };
-    const s27 = "m";
-    var v28 = o26[s27]();
-    p20 /= n12;
-    Math.pow(p21, 1);
-    const n33 = Math.min(1000000000000.0, 1);
-    const n34 = Math.min(p21, n33);
-    let b35 = !n4;
-    var n36 = b35 << b35;
-    var o37 = {};
-    var o38 = {};
-    var o39 = {};
-    var o40 = {};
-    o37.a = n2;
-    o38.a = o40;
-    o38.d = o40;
-    o39.a = n36;
-    o39.d = o8;
-    o39.m = v17;
-    o40.a = n33;
-    o40.d = v28;
-    o40.y = o8;
-    return v28;
+    var s29 = "123456789012345678901234567890";
+    let n30 = 21;
+    try {
+        let s32 = n3.toExponential(n30);
+    } catch (e33) {
+        __probe("catch", e33, n30, s29, f28, n16, p14);
+    }
+    let f34 = BigInt64Array;
+    new f34(60);
+    p14.n = 0.5;
+    const v37 = v9?.c;
+    return f34;
 }
-function f42(p43, p44, p45, p46) {
-    p46 = n2;
-    var v47 = v10(n12);
-    const arr48 = [4096];
-    p43 = f6;
-    f6 = p46;
-    p46 = f6;
-    p43 = n3;
-    return v47;
+function f38(p39, p40, p41) {
+    var n42 = 256;
+    let o44 = { a: n42 };
+    var f45 = function (p46) {
+        var v47 = p46.a;
+        const n48 = 1;
+        const v49 = v47 + n48;
+        return v49;
+    };
+    var v51 = [];
+    for (let i52 = 0; i52 < 3; i52++) {
+        const v54 = f45(o44);
+        v51.push(v54);
+    }
+    var o56 = { a: f7 };
+    let f57 = Object;
+    var o58 = f57.setPrototypeOf(o44, o56);
+    const b59 = delete o44.a;
+    let v60 = f45(o44);
+    const n61 = v51.push(v60);
+    v51 = p41;
+    return f10;
 }
-for (let i49 = 0; i49 < 10; i49++) {
-    let v52 = f18(v17, n4, n4, []);
+for (let i62 = 0; i62 < 10; i62++) {
+    f10(n3, "ÃÆÌ򻹏ãd", 0.5, arr8);
 }
-for (let i53 = 0; i53 < 10; i53++) {
-    let arr55 = [undefined];
-    var v56 = f42(arr55, n4, arr55, f18);
+for (let i66 = 0; i66 < 100; i66++) {
+    f38([v9], n6, i66);
 }
-__probe("warm", f42, f18, v17, o15, o13, n12);
-const v57 = f42(v10, v17, o8, Uint8Array);
-var v59 = f18(o13, n3, 0.5, [0.5]);
-__probe("end", v59, v57, f42, f18, v17, o15);
+__probe("warm", f38, f10, v9, arr8, f7, n6);
+let f70 = f38(arr8, n3, arr8);
+// [string]
+var s71 = "";
+var f72 = f10(f10, s71, f7, arr8);
+__probe("end", f72, s71, f70, f38, f10, v9);
