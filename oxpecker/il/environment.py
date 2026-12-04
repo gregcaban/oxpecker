@@ -63,8 +63,13 @@ class Method:
     receiver: str                          # group name of the receiver ("Array", "Math", "ArrayCtor", "J")
     name: str
     arity: int = 0
-    params: tuple[Type, ...] = ()
+    params: tuple[Type, ...] = ()          # the first overload (empty when untyped, or when it takes nothing)
     returns: Type = ANY
+    overloads: tuple[tuple[Type, ...], ...] = ()   # every typed parameter list; empty: nothing is known
+
+    @property
+    def typed(self) -> bool:
+        return bool(self.overloads)
 
     def __repr__(self) -> str:
         return f"Method({self.receiver + '.' + self.name!r})"
@@ -180,7 +185,76 @@ _MATH_NUMBER = ("abs", "acos", "acosh", "asin", "asinh", "atan", "atanh", "atan2
                 "random", "round", "sign", "sin", "sinh", "sqrt", "tan", "tanh", "trunc")
 RETURNS.update({f"Math.{m}": NUMBER for m in _MATH_NUMBER})
 RETURNS.update({"Math.imul": INTEGER, "Math.clz32": INTEGER})
-PARAMS: dict[str, tuple[Type, ...]] = {
+REGEXP = Type.object("RegExp")
+DATE = Type.object("Date")
+PROMISE = Type.object("Promise")
+TYPED_ARRAY = Type.object("TypedArray")
+DATA_VIEW = Type.object("DataView")
+ARRAY_BUFFER = Type.object("ArrayBuffer")
+MAP = Type.object("Map")
+SET = Type.object("Set")
+_DATE_PARTS = ("Date", "Day", "FullYear", "Hours", "Milliseconds", "Minutes", "Month", "Seconds")
+_DATE_STRINGS = ("toDateString", "toGMTString", "toISOString", "toLocaleDateString", "toLocaleString", "toLocaleTimeString",
+                 "toSource", "toString", "toTimeString", "toUTCString")
+_DATA_VIEW_NUMBERS = ("Float16", "Float32", "Float64", "Int16", "Int32", "Int8", "Uint16", "Uint32", "Uint8")
+_DATA_VIEW_BIGINTS = ("BigInt64", "BigUint64")
+_STRING_TO_STRING = ("anchor", "big", "blink", "bold", "fixed", "fontcolor", "fontsize", "italics", "link", "small", "strike",
+                     "sub", "sup", "toLocaleLowerCase", "toLocaleUpperCase", "toSource", "toWellFormed", "trimEnd", "trimLeft",
+                     "trimRight", "trimStart")
+_TYPED_ARRAY_SAME = ("copyWithin", "filter", "map", "reverse", "sort", "toReversed", "toSorted", "with")
+_ARRAY_CALLBACKS = ("every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "some")
+_SET_ALGEBRA = ("difference", "intersection", "symmetricDifference", "union")
+_SET_TESTS = ("isDisjointFrom", "isSubsetOf", "isSupersetOf")
+RETURNS.update({f"Date.get{u}{part}": INTEGER for part in _DATE_PARTS for u in ("", "UTC")})
+RETURNS.update({f"Date.set{u}{part}": NUMBER for part in _DATE_PARTS for u in ("", "UTC") if part != "Day"})
+RETURNS.update({f"Date.{m}": STRING for m in _DATE_STRINGS})
+RETURNS.update({"Date.getTimezoneOffset": INTEGER, "Date.getYear": INTEGER, "Date.setTime": NUMBER, "Date.setYear": NUMBER,
+                "Date.toJSON": ANY, "DateCtor.UTC": NUMBER, "DateCtor.parse": NUMBER})
+RETURNS.update({f"DataView.get{t}": NUMBER for t in _DATA_VIEW_NUMBERS})
+RETURNS.update({f"DataView.get{t}": BIGINT for t in _DATA_VIEW_BIGINTS})
+RETURNS.update({f"DataView.set{t}": UNDEFINED for t in _DATA_VIEW_NUMBERS + _DATA_VIEW_BIGINTS})
+RETURNS.update({f"String.{m}": STRING for m in _STRING_TO_STRING})
+RETURNS.update({"String.matchAll": OBJECT, "String.isWellFormed": BOOLEAN, "String.equals": BOOLEAN,
+                "String.equalsIgnoreCase": BOOLEAN})
+RETURNS.update({f"TypedArray.{m}": TYPED_ARRAY for m in _TYPED_ARRAY_SAME})
+RETURNS.update({"TypedArray.every": BOOLEAN, "TypedArray.some": BOOLEAN, "TypedArray.find": ANY, "TypedArray.findLast": ANY,
+                "TypedArray.findIndex": INTEGER, "TypedArray.findLastIndex": INTEGER, "TypedArray.forEach": UNDEFINED,
+                "TypedArray.lastIndexOf": INTEGER, "TypedArray.reduce": ANY, "TypedArray.reduceRight": ANY,
+                "TypedArray.keys": OBJECT, "TypedArray.values": OBJECT, "TypedArray.entries": OBJECT,
+                "TypedArray.toString": STRING, "TypedArray.toLocaleString": STRING})
+RETURNS.update({"Array.copyWithin": ARRAY, "Array.findLast": ANY, "Array.findLastIndex": INTEGER, "Array.flatMap": ARRAY,
+                "Array.reduceRight": ANY, "Array.toLocaleString": STRING, "Array.toReversed": ARRAY, "Array.toSorted": ARRAY,
+                "Array.toSource": STRING, "Array.toSpliced": ARRAY, "Array.with": ARRAY})
+RETURNS.update({f"Set.{m}": SET for m in _SET_ALGEBRA})
+RETURNS.update({f"Set.{m}": BOOLEAN for m in _SET_TESTS})
+RETURNS.update({"Set.forEach": UNDEFINED, "Set.keys": OBJECT, "Set.entries": OBJECT, "WeakMap.delete": BOOLEAN,
+                "WeakSet.delete": BOOLEAN, "MapCtor.groupBy": MAP, "ObjectCtor.groupBy": OBJECT,
+                "ObjectCtor.defineProperties": OBJECT, "ObjectCtor.getOwnPropertyDescriptors": OBJECT,
+                "ObjectCtor.getOwnPropertySymbols": ARRAY, "ObjectCtor.hasOwn": BOOLEAN,
+                "Reflect.isExtensible": BOOLEAN, "Reflect.preventExtensions": BOOLEAN,
+                "Number.toLocaleString": STRING, "Number.toSource": STRING, "BigInt.toLocaleString": STRING,
+                "RegExp.toSource": STRING, "RegExp.compile": REGEXP, "ArrayBufferCtor.isView": BOOLEAN,
+                "ArrayBuffer.resize": UNDEFINED, "ArrayBuffer.transfer": ARRAY_BUFFER,
+                "ArrayBuffer.transferToFixedLength": ARRAY_BUFFER,
+                "PromiseCtor.resolve": PROMISE, "PromiseCtor.reject": PROMISE, "PromiseCtor.all": PROMISE,
+                "PromiseCtor.allSettled": PROMISE, "PromiseCtor.any": PROMISE, "PromiseCtor.race": PROMISE,
+                "PromiseCtor.try": PROMISE, "PromiseCtor.withResolvers": OBJECT,
+                "Object.toLocaleString": STRING, "Object.toSource": STRING})
+# Keys of the overlay only some targets have (the test of the overlay against the table skips them there).
+TARGET_DEPENDENT: frozenset[str] = frozenset(
+    {f"DataView.{a}{t}" for a in ("get", "set") for t in _DATA_VIEW_BIGINTS + ("Float16",)}
+    | {"Date.toGMTString", "ArrayBuffer.resize", "ArrayBuffer.transfer", "ArrayBuffer.transferToFixedLength",
+       "PromiseCtor.try", "PromiseCtor.withResolvers", "MapCtor.groupBy", "ObjectCtor.groupBy", "String.toWellFormed",
+       "String.isWellFormed", "Array.toReversed", "Array.toSorted", "Array.toSpliced", "Array.with", "Array.findLast",
+       "Array.findLastIndex", "TypedArray.toReversed", "TypedArray.toSorted", "TypedArray.with", "TypedArray.findLast",
+       "TypedArray.findLastIndex", "ObjectCtor.hasOwn", "ObjectCtor.getOwnPropertyDescriptors", "String.equals",
+       "String.equalsIgnoreCase", "String.toSource", "Array.toSource", "Number.toSource", "RegExp.toSource",
+       "Object.toSource", "Date.toSource", "RegExp.compile", "Date.getYear", "Date.setYear", "String.trimLeft",
+       "String.trimRight", "String.fontcolor", "String.fontsize", "String.italics"}
+    | {f"Set.{m}" for m in _SET_ALGEBRA + _SET_TESTS})
+# A parameter list, or a list of them for a method called in several ways (`s.replace(regexp, string)`,
+# `s.replace(string, function)`). A probed method that takes nothing needs no entry: its arity says so.
+PARAMS: dict[str, tuple[Type, ...] | list[tuple[Type, ...]]] = {
     "Array.push": (ANY,), "Array.map": (FUNCTION,), "Array.filter": (FUNCTION,), "Array.forEach": (FUNCTION,),
     "Array.reduce": (FUNCTION, ANY), "Array.join": (STRING,), "Array.indexOf": (ANY,), "Array.slice": (NUMBER, NUMBER),
     "Array.some": (FUNCTION,), "Array.every": (FUNCTION,), "Array.find": (FUNCTION,), "Array.sort": (FUNCTION,),
@@ -201,6 +275,114 @@ PARAMS: dict[str, tuple[Type, ...]] = {
     "StringCtor.fromCharCode": (NUMBER,), "NumberCtor.isInteger": (ANY,), "SymbolCtor.for": (STRING,),
     "BigIntCtor.asIntN": (NUMBER, BIGINT), "BigIntCtor.asUintN": (NUMBER, BIGINT),
 }
+_REPLACE = [(REGEXP, STRING), (REGEXP, FUNCTION), (STRING, STRING), (STRING, FUNCTION)]
+_SPLICE = [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, ANY), (NUMBER, NUMBER, ANY, ANY)]
+_REDUCE = [(FUNCTION,), (FUNCTION, ANY)]
+PARAMS.update({
+    # strings: the methods that take a regular expression first
+    "String.match": [(REGEXP,), (STRING,)], "String.matchAll": [(REGEXP,)], "String.search": [(REGEXP,), (STRING,)],
+    "String.replace": _REPLACE, "String.replaceAll": _REPLACE,
+    "String.split": [(STRING,), (REGEXP,), (STRING, NUMBER), (REGEXP, NUMBER)],
+    "String.padEnd": [(NUMBER,), (NUMBER, STRING)], "String.padStart": [(NUMBER,), (NUMBER, STRING)],
+    "String.at": (NUMBER,), "String.substr": [(NUMBER,), (NUMBER, NUMBER)],
+    "String.substring": [(NUMBER,), (NUMBER, NUMBER)], "String.slice": [(NUMBER,), (NUMBER, NUMBER)],
+    "String.normalize": [(), (STRING,)], "String.localeCompare": (STRING,), "String.concat": [(STRING,), (ANY, ANY)],
+    "String.endsWith": [(STRING,), (STRING, NUMBER)], "String.startsWith": [(STRING,), (STRING, NUMBER)],
+    "String.includes": [(STRING,), (STRING, NUMBER)], "String.indexOf": [(STRING,), (STRING, NUMBER)],
+    "String.lastIndexOf": [(STRING,), (STRING, NUMBER)], "String.equals": (STRING,), "String.equalsIgnoreCase": (STRING,),
+    "String.anchor": (STRING,), "String.link": (STRING,), "String.fontcolor": (STRING,), "String.fontsize": (NUMBER,),
+    "RegExp.exec": (STRING,), "RegExp.test": (STRING,), "RegExp.compile": [(STRING,), (STRING, STRING)],
+    # dates
+    "Date.setDate": (NUMBER,), "Date.setUTCDate": (NUMBER,), "Date.setMilliseconds": (NUMBER,),
+    "Date.setUTCMilliseconds": (NUMBER,), "Date.setTime": (NUMBER,), "Date.setYear": (NUMBER,),
+    "Date.setFullYear": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "Date.setUTCFullYear": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "Date.setHours": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER, NUMBER)],
+    "Date.setUTCHours": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER, NUMBER)],
+    "Date.setMinutes": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "Date.setUTCMinutes": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "Date.setMonth": [(NUMBER,), (NUMBER, NUMBER)], "Date.setUTCMonth": [(NUMBER,), (NUMBER, NUMBER)],
+    "Date.setSeconds": [(NUMBER,), (NUMBER, NUMBER)], "Date.setUTCSeconds": [(NUMBER,), (NUMBER, NUMBER)],
+    "Date.toJSON": [(), (STRING,)],
+    "DateCtor.UTC": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER), (NUMBER,) * 5, (NUMBER,) * 7],
+    "DateCtor.parse": (STRING,),
+    # typed arrays and buffers
+    "TypedArray.at": (NUMBER,), "TypedArray.copyWithin": [(NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "TypedArray.fill": [(NUMBER,), (NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "TypedArray.includes": [(NUMBER,), (NUMBER, NUMBER)], "TypedArray.indexOf": [(NUMBER,), (NUMBER, NUMBER)],
+    "TypedArray.lastIndexOf": [(NUMBER,), (NUMBER, NUMBER)], "TypedArray.join": [(), (STRING,)],
+    "TypedArray.reduce": _REDUCE, "TypedArray.reduceRight": _REDUCE,
+    "TypedArray.set": [(ARRAY,), (ARRAY, NUMBER), (TYPED_ARRAY,), (TYPED_ARRAY, NUMBER)],
+    "TypedArray.slice": [(), (NUMBER,), (NUMBER, NUMBER)], "TypedArray.subarray": [(), (NUMBER,), (NUMBER, NUMBER)],
+    "TypedArray.sort": [(), (FUNCTION,)], "TypedArray.toSorted": [(), (FUNCTION,)], "TypedArray.with": (NUMBER, NUMBER),
+    "ArrayBuffer.slice": [(NUMBER,), (NUMBER, NUMBER)], "ArrayBuffer.resize": (NUMBER,), "ArrayBufferCtor.isView": (ANY,),
+    # arrays: what the first overlay left out
+    "Array.concat": [(ARRAY,), (ANY,), (ARRAY, ANY)], "Array.copyWithin": [(NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "Array.fill": [(ANY,), (ANY, NUMBER), (ANY, NUMBER, NUMBER)], "Array.flat": [(), (NUMBER,)],
+    "Array.includes": [(ANY,), (ANY, NUMBER)], "Array.indexOf": [(ANY,), (ANY, NUMBER)],
+    "Array.lastIndexOf": [(ANY,), (ANY, NUMBER)], "Array.reduce": _REDUCE, "Array.reduceRight": _REDUCE,
+    "Array.splice": _SPLICE, "Array.toSpliced": _SPLICE, "Array.unshift": [(ANY,), (ANY, ANY)],
+    "Array.push": [(ANY,), (ANY, ANY)], "Array.with": (NUMBER, ANY), "Array.at": (NUMBER,),
+    "Array.sort": [(), (FUNCTION,)], "Array.toSorted": [(), (FUNCTION,)], "Array.join": [(), (STRING,)],
+    "Array.slice": [(), (NUMBER,), (NUMBER, NUMBER)],
+    "ArrayCtor.from": [(ARRAY,), (ARRAY, FUNCTION), (STRING,), (OBJECT,), (SET,), (MAP,)],
+    "ArrayCtor.of": [(ANY,), (ANY, ANY, ANY)], "ArrayCtor.isArray": (ANY,),
+    # collections
+    "Map.delete": (ANY,), "Map.forEach": (FUNCTION,), "Set.delete": (ANY,), "Set.forEach": (FUNCTION,),
+    "WeakMap.get": (OBJECT,), "WeakMap.set": (OBJECT, ANY), "WeakMap.has": (OBJECT,), "WeakMap.delete": (OBJECT,),
+    "WeakSet.add": (OBJECT,), "WeakSet.has": (OBJECT,), "WeakSet.delete": (OBJECT,),
+    "MapCtor.groupBy": (ARRAY, FUNCTION), "ObjectCtor.groupBy": (ARRAY, FUNCTION),
+    # promises
+    "Promise.then": [(FUNCTION,), (FUNCTION, FUNCTION)], "Promise.catch": (FUNCTION,), "Promise.finally": (FUNCTION,),
+    "PromiseCtor.resolve": (ANY,), "PromiseCtor.reject": (ANY,), "PromiseCtor.all": (ARRAY,),
+    "PromiseCtor.allSettled": (ARRAY,), "PromiseCtor.any": (ARRAY,), "PromiseCtor.race": (ARRAY,),
+    "PromiseCtor.try": [(FUNCTION,), (FUNCTION, ANY)],
+    # objects and reflection
+    "Object.hasOwnProperty": (STRING,), "Object.isPrototypeOf": (OBJECT,), "Object.propertyIsEnumerable": (STRING,),
+    "Object.__defineGetter__": (STRING, FUNCTION), "Object.__defineSetter__": (STRING, FUNCTION),
+    "Object.__lookupGetter__": (STRING,), "Object.__lookupSetter__": (STRING,),
+    "ObjectCtor.create": [(OBJECT,), (NULL,), (OBJECT, OBJECT)], "ObjectCtor.defineProperties": (OBJECT, OBJECT),
+    "ObjectCtor.fromEntries": [(ARRAY,), (MAP,)], "ObjectCtor.getOwnPropertyDescriptor": (OBJECT, STRING),
+    "ObjectCtor.getOwnPropertyDescriptors": (OBJECT,), "ObjectCtor.getOwnPropertySymbols": (OBJECT,),
+    "ObjectCtor.hasOwn": (OBJECT, STRING), "ObjectCtor.isExtensible": (OBJECT,), "ObjectCtor.isFrozen": (OBJECT,),
+    "ObjectCtor.isSealed": (OBJECT,), "ObjectCtor.assign": [(OBJECT, ANY), (OBJECT, OBJECT, OBJECT)],
+    "Reflect.defineProperty": (OBJECT, STRING, OBJECT), "Reflect.deleteProperty": (OBJECT, STRING),
+    "Reflect.getOwnPropertyDescriptor": (OBJECT, STRING), "Reflect.getPrototypeOf": (OBJECT,),
+    "Reflect.setPrototypeOf": [(OBJECT, OBJECT), (OBJECT, NULL)], "Reflect.isExtensible": (OBJECT,),
+    "Reflect.preventExtensions": (OBJECT,), "Reflect.get": [(OBJECT, ANY), (OBJECT, STRING, ANY)],
+    "Reflect.set": [(OBJECT, ANY, ANY), (OBJECT, STRING, ANY, ANY)], "Reflect.construct": [(FUNCTION, ARRAY), (FUNCTION, ARRAY, FUNCTION)],
+    "JSON.stringify": [(ANY,), (ANY, FUNCTION), (ANY, ARRAY), (ANY, NULL, NUMBER), (ANY, NULL, STRING)],
+    "JSON.parse": [(STRING,), (STRING, FUNCTION)],
+    # numbers and the rest
+    "Number.toExponential": [(), (NUMBER,)], "Number.toString": [(), (NUMBER,)], "Number.toFixed": [(), (NUMBER,)],
+    "Number.toPrecision": [(), (NUMBER,)],
+    "NumberCtor.parseFloat": (STRING,), "NumberCtor.parseInt": [(STRING,), (STRING, NUMBER)],
+    "NumberCtor.isSafeInteger": (ANY,), "NumberCtor.isNaN": (ANY,), "NumberCtor.isFinite": (ANY,),
+    "StringCtor.fromCodePoint": [(NUMBER,), (NUMBER, NUMBER)], "StringCtor.fromCharCode": [(NUMBER,), (NUMBER, NUMBER)],
+    "SymbolCtor.keyFor": (SYMBOL,), "Math.atan2": (NUMBER, NUMBER), "Math.hypot": [(NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER)],
+    "Math.max": [(NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER), ()], "Math.min": [(NUMBER, NUMBER), (NUMBER, NUMBER, NUMBER), ()],
+})
+PARAMS.update({f"Array.{m}": [(FUNCTION,), (FUNCTION, ANY)] for m in _ARRAY_CALLBACKS})
+PARAMS.update({f"TypedArray.{m}": [(FUNCTION,), (FUNCTION, ANY)] for m in _ARRAY_CALLBACKS if m != "flatMap"})
+PARAMS.update({f"Math.{m}": (NUMBER,) for m in _MATH_NUMBER + ("clz32",)
+               if f"Math.{m}" not in PARAMS and m != "random"})
+PARAMS.update({f"DataView.get{t}": [(NUMBER,), (NUMBER, BOOLEAN)] for t in _DATA_VIEW_NUMBERS + _DATA_VIEW_BIGINTS})
+PARAMS.update({f"DataView.set{t}": [(NUMBER, NUMBER), (NUMBER, NUMBER, BOOLEAN)] for t in _DATA_VIEW_NUMBERS})
+PARAMS.update({f"DataView.set{t}": [(NUMBER, BIGINT), (NUMBER, BIGINT, BOOLEAN)] for t in _DATA_VIEW_BIGINTS})
+PARAMS.update({f"Set.{m}": (SET,) for m in _SET_ALGEBRA + _SET_TESTS})
+# The global functions: what `f(...)` takes, for the type of the builtin.
+FUNCTION_PARAMS: dict[str, tuple[Type, ...]] = {
+    "parseInt": (STRING, NUMBER), "parseFloat": (STRING,), "isNaN": (ANY,), "isFinite": (ANY,),
+    "encodeURI": (STRING,), "decodeURI": (STRING,), "encodeURIComponent": (STRING,), "decodeURIComponent": (STRING,),
+    "escape": (STRING,), "unescape": (STRING,),
+}
+
+
+def overloads_of(full: str, arity: int) -> tuple[tuple[Type, ...], ...]:
+    entry = PARAMS.get(full)
+    if entry is None:
+        return ((),) if arity == 0 else ()
+    return tuple(entry) if isinstance(entry, list) else (entry,)
 
 # The Java boundary (harness-java/.../JavaProbe.java): methods of the `J` host object.
 _J_METHODS: tuple[tuple[str, int, tuple[Type, ...], Type], ...] = (
@@ -267,7 +449,10 @@ def _builtin_from_table(name: str, info: dict[str, Any], globals_: dict[str, str
                        constructs=None if name in NOT_CONSTRUCTIBLE else Type.object(group),
                        calls=CALLS.get(name), group=group)
     if kind == "function":
-        return Builtin(name, Type.function(group=name + _CTOR), calls=CALLS.get(name, ANY))
+        params = FUNCTION_PARAMS.get(name)
+        sig = None if params is None else Signature(
+            tuple(Param(t, ParamMode.PLAIN if i == 0 else ParamMode.OPT) for i, t in enumerate(params)), CALLS.get(name, ANY))
+        return Builtin(name, Type.function(sig, group=name + _CTOR), calls=CALLS.get(name, ANY), signature=sig)
     return Builtin(name, Type.object(name), group=name)
 
 
@@ -329,7 +514,8 @@ def _build(table: dict[str, Any]) -> tuple[_Namespace, _Namespace, _Namespace, d
 
     def add_method(receiver: str, name: str, arity: int) -> None:
         full = f"{receiver}.{name}"
-        m = Method(receiver, name, arity, PARAMS.get(full, ()), RETURNS.get(full, ANY))
+        overloads = overloads_of(full, arity)
+        m = Method(receiver, name, arity, overloads[0] if overloads else (), RETURNS.get(full, ANY), overloads)
         methods[f"{attr_name(receiver)}_{attr_name(name)}"] = m
         by_group.setdefault(receiver, []).append(m)
 
@@ -365,11 +551,11 @@ def _build(table: dict[str, Any]) -> tuple[_Namespace, _Namespace, _Namespace, d
                 props_by_group.setdefault(receiver, set()).add(_key(name))
             keys.setdefault(name, _key(name))
     for name, arity, params, returns in _J_METHODS:
-        m = Method("J", name, arity, params, returns)
+        m = Method("J", name, arity, params, returns, (params,))
         methods[f"J_{attr_name(name)}"] = m
         by_group.setdefault("J", []).append(m)
     for name, arity, params, returns in _FUNCTION_METHODS:
-        m = Method("Function", name, arity, params, returns)
+        m = Method("Function", name, arity, params, returns, (params,))
         methods[f"FUNCTION_{attr_name(name)}"] = m
         by_group.setdefault("Function", []).append(m)
         keys.setdefault(name, _key(name))
@@ -421,6 +607,25 @@ def methods_of(group: str | None) -> tuple[Method, ...]:
     return METHODS_BY_GROUP.get(group or "", ())
 
 
+_PRIMITIVE_GROUPS: tuple[tuple[Type, str], ...] = (
+    (STRING, "String"), (NUMBER, "Number"), (BIGINT, "BigInt"), (BOOLEAN, "Boolean"), (SYMBOL, "Symbol"))
+
+
+def receiver_group(t: Type) -> str | None:
+    """The group whose methods a value of type `t` answers to: an object's own group, or the
+    wrapper's for a value known to be a string, a number, a bigint, a boolean or a symbol."""
+    if t.group:
+        return t.group
+    if t.is_nothing:
+        return None
+    for prim, group in _PRIMITIVE_GROUPS:
+        if t.Is(prim):
+            return group
+    if t.Is(FUNCTION):
+        return "Function"
+    return None
+
+
 def props_of(group: str | None) -> frozenset[Key]:
     return PROPS_BY_GROUP.get(group or "", frozenset())
 
@@ -470,7 +675,10 @@ BUILTIN_POOL: tuple[Builtin, ...] = tuple(sorted((b for b in Builtins if b.name 
 
 
 def overlay_keys() -> frozenset[str]:
-    return frozenset(k for k in set(RETURNS) | set(PARAMS) if k.split(".")[0] not in HAND_WRITTEN_RECEIVERS)
+    """The overlay's method names that this target's table must have (`TARGET_DEPENDENT` ones only if it does)."""
+    present = table_method_keys()
+    return frozenset(k for k in set(RETURNS) | set(PARAMS) if k.split(".")[0] not in HAND_WRITTEN_RECEIVERS
+                     and (k not in TARGET_DEPENDENT or k in present))
 
 
 def table_method_keys() -> frozenset[str]:
