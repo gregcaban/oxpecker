@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum, Flag, auto
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from .types import Key, Type
 
@@ -468,7 +468,8 @@ class LoadNewTarget(Operation):                     # 3046
 class LoadRegExp(Operation):                        # 386
     pattern: str
     flags: RegExpFlag = RegExpFlag.NONE
-    num_outputs = 1
+    tree: Any = field(default=None, repr=False, compare=False)   # the pattern as an il.regexp tree, when it was
+    num_outputs = 1                                              # drawn as one: what the mutators rewrite
     attrs = Attr.MUTABLE
 
     def __post_init__(self) -> None:

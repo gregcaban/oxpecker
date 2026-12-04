@@ -1655,6 +1655,20 @@
    "supported": true,
    "verdict": "equal"
   },
+  "regexp-unicode-ignorecase": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "regexp-unicode-property": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
   "rest-params": {
    "compiled": "ok",
    "detail": "",

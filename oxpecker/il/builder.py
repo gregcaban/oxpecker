@@ -310,6 +310,12 @@ class Builder:
     def load_regexp(self, pattern: str, flags: O.RegExpFlag = O.RegExpFlag.NONE) -> Var:
         return self.emit(O.LoadRegExp(pattern, flags)).output
 
+    def load_regexp_tree(self, tree, flags: O.RegExpFlag = O.RegExpFlag.NONE) -> Var:
+        """A regexp literal from an `il.regexp` pattern tree, with `flags` made valid for it."""
+        from . import regexp
+        from .environment import REGEXP_FEATURES
+        return self.emit(O.LoadRegExp(regexp.render(tree), regexp.flags_for(tree, flags, REGEXP_FEATURES), tree)).output
+
     def builtin(self, b: Builtin) -> Var:
         return self.emit(O.LoadBuiltin(b)).output
 

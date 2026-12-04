@@ -563,6 +563,8 @@ def _build(table: dict[str, Any]) -> tuple[_Namespace, _Namespace, _Namespace, d
         props_by_group.setdefault("J", set()).add(_key(name))
     for k in _INTERESTING_KEY_NAMES:
         keys.setdefault(k.name, k)
+    for name in _RESULT_KEY_NAMES:
+        keys.setdefault(name, _key(name))
     key_ns = {_key_attr(k): k for k in keys.values()}
     return (_Namespace(builtins), _Namespace(key_ns), _Namespace(methods),
             {g: tuple(ms) for g, ms in by_group.items()}, {g: frozenset(ps) for g, ps in props_by_group.items()})
@@ -597,10 +599,30 @@ _INTERESTING_KEY_NAMES: tuple[Key, ...] = tuple(
     + [Key(n, KeyKind.WELL_KNOWN) for n in sorted(_WELL_KNOWN_NAMES)]
 )
 
+# Keys of what builtins answer with (a match array, a settled-promise record, an iterator step):
+# readable by name, not part of the pool the property generators draw from.
+_RESULT_KEY_NAMES: tuple[str, ...] = ("index", "input", "groups", "lastIndex", "source", "flags", "global", "sticky",
+                                      "unicode", "ignoreCase", "multiline", "dotAll", "status", "reason", "errors",
+                                      "byteLength", "byteOffset", "buffer", "size", "description", "g1", "g2",
+                                      "promise", "resolve", "reject", "match", "matchAll", "replace", "search", "split",
+                                      "raw", "cause", "stack", "enumerable", "configurable", "writable")
 _TABLE = _load_table()
 Builtins, Keys, Methods, METHODS_BY_GROUP, PROPS_BY_GROUP = _build(_TABLE)
 PROBED_RHINO: str = str(_TABLE.get("rhino", ""))
 SYNTAX_SUPPORTED: frozenset[str] = frozenset(k for k, v in _TABLE.get("syntax", {}).items() if v.get("supported"))
+
+
+def _regexp_features():
+    from .regexp import Features
+    return Features(named_groups="regexp-named-groups" in SYNTAX_SUPPORTED, lookbehind="regexp-lookbehind" in SYNTAX_SUPPORTED,
+                    unicode="regexp-unicode" in SYNTAX_SUPPORTED,
+                    properties="regexp-unicode-property" in SYNTAX_SUPPORTED,
+                    unicode_ignore_case="regexp-unicode-ignorecase" in SYNTAX_SUPPORTED)
+
+
+REGEXP_FEATURES = _regexp_features()
+# Whether RegExp.prototype has the methods strings delegate to (`re[Symbol.replace](s, r)`).
+REGEXP_SYMBOL_METHODS: bool = "Symbol(Symbol.replace)" in _TABLE.get("protos", {}).get("RegExp", ())
 
 
 def methods_of(group: str | None) -> tuple[Method, ...]:
