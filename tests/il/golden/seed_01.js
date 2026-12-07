@@ -1,86 +1,73 @@
 // [symbol]
-const s1 = "length";
+var f0 = Symbol;
+const v2 = f0("length");
 // [array]
-Symbol(s1);
-let arr3 = [];
-// [integer]
-var n4 = 9007199254740991;
+var arr3 = [];
 // [builtin_object_instance]
-const f5 = Date;
-var o6 = new f5();
-__probe("step", o6, f5, n4, arr3, s1);
+var o6 = new Date();
+__probe("step", o6, arr3, v2, f0);
 // [unary]
 let n8 = 934;
-const n9 = n8--;
-__probe("step", n9, n8, o6, f5, n4, arr3);
+let n9 = n8--;
+__probe("step", n9, n8, o6, arr3, v2, f0);
 // [special_number]
-var n10 = Infinity;
-__probe("step", n10, n9, n8, o6, f5, n4);
-// [promise_settled]
-const f11 = Promise;
-const o12 = f11.resolve(n4);
-const o13 = o12;
-// [promise_then]
-var f14 = function (p15) {
-    __probe("step", p15, f14, o13, o12, f11, n10);
-    throw p15;
-};
-var o16 = o13.finally(f14);
-const o17 = o16;
-__probe("step", o17, o16, f14, o13, o12, f11);
-// [update]
-/(?<n>a)/y;
-s1.big();
-n8 /= n4;
-__probe("step", o17, o16, f14, o13, o12, f11);
-// [reassignment]
-n8 = 934;
-__probe("step", o17, o16, f14, o13, o12, f11);
-function f20(p21, p22, p23, ...p24) {
-    p22 ^= o16;
-    const n25 = 0b10000000000000000;
-    let n26 = 934 >> n25;
-    let v27 = p24[4];
-    p22 = o16;
-    var f28 = function (p29) {
-        var v31 = __pause(p29);
-        return v31;
+let n10 = Infinity;
+__probe("step", n10, n9, n8, o6, arr3, v2);
+// [reflect_call]
+let s12 = "b";
+var arr13 = Reflect.ownKeys(arr3);
+let arr14 = arr13;
+__probe("step", arr14, arr13, s12, n10, n9, n8);
+function f15(p16, p17, p18, p19) {
+    arr14 = arr13;
+    Reflect.__proto__ = arr14;
+    let n21 = 37;
+    new BigUint64Array(n21);
+    const f23 = Float32Array;
+    const v25 = f23["from"]("length");
+    var v26 = v25;
+    var f27 = function (p28) {
+        var n29 = 0o20000000000;
+        var n30 = n29;
+        var n31 = n30++;
+        let n32 = 0;
+        var n33 = n30 | n32;
+        var n35 = n30 >>> 0;
+        let n37 = n30 | 0;
+        const b38 = n30 === n37;
+        let arr39 = [n30, n33, n35, b38];
+        return arr39;
     };
-    let arr32 = [1, 2];
-    var arr33 = arr32.map(f28);
-    let arr34 = arr33;
-    var o36 = {
-        __proto__: arr33,
-        m() {
-            super.message <<= 934;
-        },
-    };
-    o36["m"]();
-    return f14;
+    let arr45 = f27(0.5);
+    v26 = 9007199254740991;
+    n10 >> arr45;
+    arr45[4];
+    return 2147483647;
 }
-for (let i40 = 0; i40 < 10; i40++) {
-    const f42 = f20(arr3, arr3, n10, f14);
+for (let i48 = 0; i48 < 10; i48++) {
+    let n50 = f15(n9, Date, n9, f15);
 }
-__probe("warm", f20, o17, o16, f14, o13, o12);
-// [number_to_string]
-var n43 = 1;
-const s44 = n9.toPrecision(n43);
-__probe("step", s44, n43, f20, o17, o16, f14);
-// [trivial_function]
-arr3[o6];
-var f46 = function () {
-    return o13;
+__probe("warm", f15, arr14, arr13, s12, n10, n9);
+// [api_function_call]
+let n51 = f15(n10, f15, n10, f0);
+__probe("step", n51, f15, arr14, arr13, s12, n10);
+// [function_with_arguments_access]
+var o52 = { g: Reflect, ...arr13, ...arr13 };
+var f53 = function (p54, p55) {
+    const o56 = arguments;
+    return n9;
 };
-__probe("step", f46, s44, n43, f20, o17, o16);
-// [super_property_assignment]
-delete o13.toJSON;
-var o49 = {
-    __proto__: o16,
-    m() {
-        super.y = n4;
-    },
-};
-let s50 = "m";
-let v51 = o49[s50]();
-__probe("step", v51, s50, o49, f46, s44, n43);
-f20(arr3, o16, n10, o49);
+const n57 = f53(f0, Reflect, o6, o52, n9);
+__probe("step", n57, f53, o52, n51, f15, arr14);
+// [repeat_loop]
+for (let i59 = 0; i59 < 36; i59++) {
+}
+__probe("step", n57, f53, o52, n51, f15, arr14);
+// [constructor_call]
+new f53(Date, arr3);
+__probe("step", n57, f53, o52, n51, f15, arr14);
+// [const_site]
+let n65 = 1.7976931348623157e+308 * 0;
+__probe("step", n65, n57, f53, o52, n51, f15);
+let n67 = f15(9007199254740991, Date, 9007199254740991, f15);
+__probe("changed", n67, n65, n57, f53, o52, n51);

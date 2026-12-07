@@ -379,6 +379,21 @@ class Builder:
     def update_property(self, obj: Var, key: Key, value: Var, op: O.BinaryOperator) -> None:
         self.emit(O.UpdateProperty(key, op), [obj, value])
 
+    def increment_property(self, obj: Var, key: Key, op: O.UnaryOperator) -> Var:
+        return self.emit(O.IncrementProperty(key, op), [obj]).output
+
+    def increment_element(self, obj: Var, index: int, op: O.UnaryOperator) -> Var:
+        return self.emit(O.IncrementElement(index, op), [obj]).output
+
+    def increment_computed(self, obj: Var, key: Var, op: O.UnaryOperator) -> Var:
+        return self.emit(O.IncrementComputedProperty(op), [obj, key]).output
+
+    def increment_super_property(self, key: Key, op: O.UnaryOperator) -> Var:
+        return self.emit(O.IncrementSuperProperty(key, op)).output
+
+    def call_tagged_template(self, tag: Var, parts: Sequence[str], values: Sequence[Var]) -> Var:
+        return self.emit(O.CallTaggedTemplate(tuple(parts)), [tag, *values]).output
+
     def delete_property(self, obj: Var, key: Key, *, optional: bool = False) -> Var:
         return self.emit(O.DeleteProperty(key, optional), [obj]).output
 

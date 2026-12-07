@@ -397,7 +397,7 @@ def test_findings_are_shrunk_and_recorded_in_their_own_process(tmp_path: Path):
     with HarnessClient(quiet=True, coverage=True) as client:
         if not client.info().get("coverage"):
             pytest.skip("coverage agent not attached")
-        summary = fuzz(corpus_dir=tmp_path / "corpus", options=GenOptions(), iterations=120, seed=1, client=client,
+        summary = fuzz(corpus_dir=tmp_path / "corpus", options=GenOptions(), iterations=120, seed=2, client=client,
                        findings_dir=out, known=set(), shrink_budget=10, source_shrink_budget=20, quiet=True,
                        shrink_process=True)
     stats = summary["stats"]

@@ -6,29 +6,25 @@ const s1 = "\ud800";
 var big2 = 8500n;
 // [string]
 var s3 = "";
-// [pause_in_try_finally]
-var arr4 = [];
-let arr5 = arr4;
-try {
-    var n7 = arr5.push("try");
-    var n11 = arr5.push(__pause("in-try"));
-} catch (e12) {
-    var s13 = "catch:";
-    arr5.push(s13 + e12);
-} finally {
-    let s16 = "finally";
-    const n17 = arr5.push(s16);
+// [api_function_call]
+var n5 = parseFloat(s1);
+__probe("step", n5, s3, big2, s1, v0);
+// [callsite_relink]
+var f6 = function (p7, p8) {
+    return p7 / p8;
+};
+var arr10 = [];
+var arr11 = arr10;
+for (let i12 = 0; i12 < 3; i12++) {
+    arr11.push(f6(s1, i12));
 }
-__probe("step", arr5, arr4, s3, big2, s1, v0);
-// [array_from]
-const f18 = Array;
-const arr19 = f18.from(s1);
-const arr20 = arr19;
-__probe("step", arr20, arr19, f18, arr5, arr4, s3);
-// [constructor_call]
-const arr21 = new f18();
-__probe("step", arr21, arr20, arr19, f18, arr5, arr4);
+var n16 = 7;
+var v17 = f6(f6, n16);
+var n18 = arr11.push(v17);
+let n20 = arr11.push(f6(s1, f6));
+__probe("step", n20, n18, v17, n16, arr11, arr10);
 // [compare]
-var b22 = arr20 > arr19;
-__probe("step", b22, arr21, arr20, arr19, f18, arr5);
-v0 < arr4;
+const b21 = n18 > v17;
+__probe("step", b21, n20, n18, v17, n16, arr11);
+const b22 = s1 < f6;
+__probe("step", b22, b21, n20, n18, v17, n16);

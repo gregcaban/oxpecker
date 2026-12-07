@@ -193,7 +193,7 @@ def operation_mutation(draw, program, an: Analysis, step: int = 1) -> Program:
             incompatible = next((inc for p, inc in REGEXP_PATTERNS if p == op.pattern), O.RegExpFlag.NONE)
             flags = _other(draw, [f & ~incompatible for f in REGEXP_FLAG_SETS], op.flags)
             new_op = replace(op, flags=flags) if flags is not None else None
-    elif isinstance(op, O.CreateTemplateString) and op.parts:
+    elif isinstance(op, (O.CreateTemplateString, O.CallTaggedTemplate)) and op.parts:
         k = draw(st.integers(0, len(op.parts) - 1))
         part = _other(draw, INTERESTING_STRINGS, op.parts[k])
         parts = list(op.parts)

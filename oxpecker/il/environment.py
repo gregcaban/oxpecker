@@ -604,7 +604,7 @@ _INTERESTING_KEY_NAMES: tuple[Key, ...] = tuple(
 _RESULT_KEY_NAMES: tuple[str, ...] = ("index", "input", "groups", "lastIndex", "source", "flags", "global", "sticky",
                                       "unicode", "ignoreCase", "multiline", "dotAll", "status", "reason", "errors",
                                       "byteLength", "byteOffset", "buffer", "size", "description", "g1", "g2",
-                                      "promise", "resolve", "reject", "match", "matchAll", "replace", "search", "split",
+                                      "promise", "resolve", "reject", "proxy", "revoke", "revocable", "match", "matchAll", "replace", "search", "split",
                                       "raw", "cause", "stack", "enumerable", "configurable", "writable")
 _TABLE = _load_table()
 Builtins, Keys, Methods, METHODS_BY_GROUP, PROPS_BY_GROUP = _build(_TABLE)

@@ -356,7 +356,10 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         if not exec_file.exists():
             print(f"no {exec_file}: per-method coverage needs the run's JaCoCo checkpoint", file=sys.stderr)
             return 1
-        target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else None
+        from . import targets
+        # the run's own target, else this process's (OXPECKER_RHINO): JaCoCo matches classes by their bytes,
+        # and against another Rhino's jar every method reads as never run
+        target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else targets.current()
         classes = [c for c in args.methods.split(",") if c]
         print(coverage.format_methods(coverage.method_coverage(exec_file, classes, target), classes,
                                       min_missed=args.methods_min, limit=args.methods_limit))

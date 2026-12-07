@@ -13,10 +13,10 @@ from hypothesis import strategies as st
 from .. import regexp as rx
 from ..builder import Builder
 from ..environment import REGEXP, REGEXP_FEATURES, REGEXP_SYMBOL_METHODS, Builtins, Keys, Methods
-from ..ops import LoadRegExp, Parameters, RegExpFlag
+from ..ops import LoadRegExp, Parameters, ProbeLabel, RegExpFlag
 from ..program import Var
 from ..strategies import generator, instance, instance_maker, maybe, pick, variable
-from ..types import FUNCTION, STRING
+from ..types import ARRAY, FUNCTION, STRING
 from .calls import defining_op
 
 FLAG_SETS: tuple[RegExpFlag, ...] = (
@@ -178,15 +178,33 @@ def string_split(draw, b: Builder, re: Var) -> Var:
     return b.declare(b.call_method(s, Methods.STRING_SPLIT, args))
 
 
-@generator("regexp_properties", family="api", weight=5, inputs=(REGEXP,))
+@generator("regexp_properties", family="api", weight=6, inputs=(REGEXP,), block=True)
 @st.composite
 def regexp_properties(draw, b: Builder, re: Var) -> Var:
     """A regexp's own surface: `source`, `flags` and the flag getters, `lastIndex` read and written,
     `toString`, and the symbol-named methods strings delegate to (`re[Symbol.replace](s, r)`)."""
     re = draw(instance(b, re, REGEXP))
-    form = draw(st.integers(0, 4))
+    form = draw(st.integers(0, 5))
     if form <= 1:
         return b.declare(b.get_property(re, draw(st.sampled_from(REGEXP_KEYS))))
+    if form == 5:
+        # an own `exec` sends replace, split and match down their general paths (RegExpBuiltinExec is skipped)
+        # a global regexp is matched until exec answers null: one that always answers an array would not end
+        made = defining_op(b, re)
+        loops = not isinstance(made, LoadRegExp) or bool(made.flags & (RegExpFlag.GLOBAL | RegExpFlag.STICKY))
+        answer = b.load_null() if loops or draw(st.booleans()) else draw(variable(b, ARRAY))
+        with b.plain_function(Parameters(1), types=[STRING]) as (exec_, _):
+            b.probe()
+            b.do_return(answer)
+        b.set_property(re, Keys.EXEC, exec_)
+        s = draw(subject(b, re))
+        m = draw(st.sampled_from((Methods.STRING_REPLACE, Methods.STRING_SPLIT, Methods.STRING_MATCH, Methods.STRING_SEARCH)))
+        out = None
+        with b.try_() as t:
+            out = b.declare(b.call_method(s, m, [re, b.load_string("-")] if m is Methods.STRING_REPLACE else [re]))
+            with t.catch():
+                b.probe(ProbeLabel.CATCH)
+        return out
     if form == 2:
         b.set_property(re, Keys.LAST_INDEX, draw(variable(b)))
         return b.declare(b.call_method(re, Methods.REG_EXP_TEST, [draw(subject(b, re))]))

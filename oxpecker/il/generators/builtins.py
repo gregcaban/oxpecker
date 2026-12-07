@@ -114,7 +114,15 @@ def typed_array_from(draw, b: Builder) -> Var:
     """A typed array from an array of numbers, from another typed array, from a set, or over a
     buffer with a byte offset and a length that fit its element size."""
     ctor = draw(st.sampled_from(NUMBER_ARRAYS))
-    form = draw(st.integers(0, 4))
+    form = draw(st.integers(0, 6))
+    if form >= 5:                       # the statics every typed array constructor inherits: Int8Array.from, .of
+        if form == 5:
+            args = [draw(variable(b, draw(st.sampled_from((ARRAY, SET, TYPED_ARRAY, STRING)))))]
+            if draw(maybe(0.4)):
+                args.append(draw(variable(b, FUNCTION)))
+            return b.declare(b.call_computed_method(b.builtin(ctor), b.load_string(Keys.FROM.name), args))
+        values = [_number(b, v) for v in draw(st.lists(st.integers(-300, 300), max_size=4))]
+        return b.declare(b.call_computed_method(b.builtin(ctor), b.load_string(Keys.OF.name), values))
     if form <= 1:
         values = draw(st.lists(st.one_of(st.sampled_from(INTERESTING_INTEGERS), st.integers(-300, 300)), max_size=8))
         source = b.create_int_array(values) if values and draw(st.booleans()) else b.create_float_array(
@@ -399,7 +407,18 @@ def reflect_call(draw, b: Builder, obj: Var) -> Var:
     new target, `Reflect.ownKeys`."""
     reflect = b.builtin(Builtins.REFLECT)
     key = b.load_string(draw(st.sampled_from((Keys.A, Keys.B, Keys.X, Keys.LENGTH, Keys.INDEX_0, Keys.PROTOTYPE))).name)
-    form = draw(st.integers(0, 5))
+    form = draw(st.integers(0, 9))
+    if form == 6:
+        args = [obj, key] + ([draw(variable(b, OBJECT))] if draw(st.booleans()) else [])
+        return b.declare(b.call_method(reflect, Methods.REFLECT_GET, args))
+    if form == 7:
+        return b.declare(b.call_method(reflect, Methods.REFLECT_HAS, [obj, key]))
+    if form == 8:
+        proto = draw(variable(b, OBJECT)) if draw(maybe(0.7)) else b.load_null()
+        return b.declare(b.call_method(reflect, Methods.REFLECT_SET_PROTOTYPE_OF, [obj, proto]))
+    if form == 9:
+        f = draw(variable(b, FUNCTION))
+        return b.declare(b.call_method(reflect, Methods.REFLECT_APPLY, [f, obj, b.create_array(draw(st.lists(variable(b), max_size=3)))]))
     if form == 0:
         args = [obj, key, draw(variable(b))] + ([draw(variable(b, OBJECT))] if draw(st.booleans()) else [])
         return b.declare(b.call_method(reflect, Methods.REFLECT_SET, args))
@@ -423,6 +442,71 @@ def reflect_call(draw, b: Builder, obj: Var) -> Var:
         args = [ctor, b.create_array([draw(variable(b))])] + ([b.builtin(draw(st.sampled_from((Builtins.OBJECT, Builtins.ARRAY, Builtins.MAP))))] if draw(st.booleans()) else [])
         return b.declare(b.call_method(reflect, Methods.REFLECT_CONSTRUCT, args))
     return b.declare(b.call_method(reflect, Methods.REFLECT_OWN_KEYS, [obj]))
+
+
+@st.composite
+def descriptor(draw, b: Builder) -> Var:
+    """A property descriptor object: a data one with a value, or an accessor one with a getter."""
+    data = draw(st.booleans())
+    value = draw(variable(b)) if data else draw(variable(b, FUNCTION))
+    flags = [(k, b.load_bool(draw(st.booleans()))) for k in draw(st.lists(st.sampled_from(
+        (Keys.ENUMERABLE, Keys.CONFIGURABLE) + ((Keys.WRITABLE,) if data else ())), max_size=3, unique=True))]
+    with b.object_literal() as lit:
+        lit.add_property(Keys.VALUE if data else Keys.GET, value)
+        for k, flag in flags:
+            lit.add_property(k, flag)
+    return lit.result
+
+
+@generator("object_reflection", family="api", weight=6, inputs=(OBJECT,), block=True)
+@st.composite
+def object_reflection(draw, b: Builder, obj: Var) -> Var:
+    """`Object.create(proto, descriptors)`, `Object.defineProperties`, one property defined twice
+    (the second definition is validated against the first), `Object.getOwnPropertyDescriptors`,
+    `Object.fromEntries`, `Object.groupBy` and `Map.groupBy` where the target has them."""
+    o = b.builtin(Builtins.OBJECT)
+    form = draw(st.integers(0, 5))
+    get = Methods.get
+    if form <= 1:
+        keys = draw(st.lists(st.sampled_from((Keys.A, Keys.B, Keys.X, Keys.LENGTH)), min_size=1, max_size=2, unique=True))
+        descs = [(k, draw(descriptor(b))) for k in keys]
+        with b.object_literal() as lit:
+            for k, d in descs:
+                lit.add_property(k, d)
+        out = None
+        with b.try_() as t:
+            if form == 0:
+                proto = obj if draw(maybe(0.7)) else b.load_null()
+                out = b.declare(b.call_method(o, Methods.OBJECT_CTOR_CREATE, [proto, lit.result]))
+            else:
+                out = b.declare(b.call_method(o, Methods.OBJECT_CTOR_DEFINE_PROPERTIES, [obj, lit.result]))
+            with t.catch():
+                b.probe(ProbeLabel.CATCH)
+        return out
+    if form == 2:
+        key = b.load_string(draw(st.sampled_from((Keys.A, Keys.B, Keys.X))).name)
+        first, second = draw(descriptor(b)), draw(descriptor(b))
+        with b.try_() as t:
+            b.call_method(o, Methods.OBJECT_CTOR_DEFINE_PROPERTY, [obj, key, first])
+            b.call_method(o, Methods.OBJECT_CTOR_DEFINE_PROPERTY, [obj, key, second])
+            with t.catch():
+                b.probe(ProbeLabel.CATCH)
+        return b.declare(b.call_method(o, Methods.OBJECT_CTOR_GET_OWN_PROPERTY_DESCRIPTOR, [obj, key]))
+    if form == 3:
+        m = get("OBJECT_CTOR_GET_OWN_PROPERTY_DESCRIPTORS") or Methods.OBJECT_CTOR_GET_OWN_PROPERTY_NAMES
+        return b.declare(b.call_method(o, m if draw(st.booleans()) else Methods.OBJECT_CTOR_GET_OWN_PROPERTY_SYMBOLS, [obj]))
+    if form == 4:
+        pairs = [b.create_array([draw(variable(b, STRING)), draw(variable(b))]) for _ in range(draw(st.integers(0, 3)))]
+        source = b.create_array(pairs) if draw(maybe(0.7)) else draw(variable(b, MAP))
+        return b.declare(b.call_method(o, Methods.OBJECT_CTOR_FROM_ENTRIES, [source]))
+    group = [m for m in (get("OBJECT_CTOR_GROUP_BY"), get("MAP_CTOR_GROUP_BY")) if m is not None]
+    if not group:
+        return b.declare(b.call_method(o, Methods.OBJECT_CTOR_ENTRIES, [obj]))
+    m = pick(draw, group)
+    with b.plain_function(Parameters(2), types=[ANY, NUMBER]) as (f, (v, i)):
+        b.do_return(v if draw(st.booleans()) else b.typeof(v))
+    receiver = o if m.receiver == Methods.OBJECT_CTOR_CREATE.receiver else b.builtin(Builtins.MAP)
+    return b.declare(b.call_method(receiver, m, [draw(variable(b, ARRAY)), f]))
 
 
 # ------------------------------------------------------------------------------- generator objects

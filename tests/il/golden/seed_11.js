@@ -1,25 +1,31 @@
 // [null]
 const v2 = null;
-// [integer]
-let n3 = 0b1101100011001000;
-__probe("step", n3, v2);
+// [builtin_function]
+let f4 = parseInt;
+// [symbol]
+let s6 = "x";
+var v7 = Symbol(s6);
+__probe("step", v7, s6, f4, v2);
 // [update]
-var v6 = v2;
-v6 ??= v2;
-__probe("step", v6, n3, v2);
-// [compare]
-const b7 = parseInt > Boolean;
-__probe("step", b7, v6, n3, v2);
-function f8(p9, p10) {
-    p10[2] -= n3;
-    const b12 = Boolean?.(p9);
-    const n13 = 0;
-    var n14 = n13;
-    return p10;
+var v8 = v2;
+v8 ??= v2;
+__probe("step", v8, v7, s6, f4, v2);
+function f9(p10, p11, ...p12) {
+    [];
+    let s14 = p12 ? s6 : p11;
+    s14 + s14;
+    var s17 = "true";
+    const v18 = Symbol(s17);
+    var n19 = 0b1101100011001000 & v2;
+    var n21 = 0;
+    return 0b1101100011001000;
 }
-for (let i15 = 0; i15 < 100; i15++) {
-    if (i15 == 39) {
+for (let i22 = 0; i22 < 100; i22++) {
+    var b25 = i22 == 98;
+    if (b25) {
+        b25 < Symbol;
+        98 > 98 ? 98 : 98;
     }
-    const arr21 = f8(39, [f8, 39, parseInt, Boolean, 1024n]);
+    f9(i22, s6, v7);
 }
-__probe("end", f8, b7, v6, n3, v2);
+__probe("end", f9, v8, v7, s6, f4, v2);

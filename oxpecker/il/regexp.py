@@ -138,7 +138,7 @@ UNICODE_PROPERTIES: tuple[str, ...] = ("L", "Lu", "Ll", "N", "Nd", "P", "S", "Z"
                                        "White_Space", "ASCII", "Script=Latin", "Script=Greek", "sc=Cyrillic",
                                        "General_Category=Letter")
 LITERAL_CHARS: tuple[str, ...] = ("a", "b", "c", "x", "0", "1", "A", "Z", " ", "-", "_", ".", "*", "(", "[", "{", "$", "^",
-                                  "/", "\\", "\n", "\t", "é", "ß", "İ", "ſ", "K", " ", "\ud800", "😀", "\x00")
+                                  "/", "\\", "\n", "\t", "é", "ß", "İ", "ſ", "K", "\u2028", "\ud800", "😀", "\x00")
 RANGES: tuple[tuple[str, str], ...] = (("a", "z"), ("A", "Z"), ("0", "9"), ("a", "c"), ("\x00", "\x7f"), ("À", "ÿ"),
                                        ("α", "ω"), ("\ud800", "\udfff"), ("a", "a"))
 MAX_REPEAT = 4

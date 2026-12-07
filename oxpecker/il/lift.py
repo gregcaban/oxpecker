@@ -166,6 +166,12 @@ def spell_string(value: str) -> str:
     return "".join(out)
 
 
+def increment(op: O.UnaryOperator, target: "Expr") -> "Expr":
+    """`target++`, `--target`, ... for a property, element or super reference."""
+    tok = UNARY_TOKENS[op]
+    return (Expr(POSTFIX, "") + target + tok) if op.is_postfix else (Expr(UNARY, tok) + target)
+
+
 def spell_template_part(value: str) -> str:
     out = []
     for i, ch in enumerate(value):
@@ -709,6 +715,21 @@ def _lift_range(code: tuple[Instruction, ...], start: int, end: int, an: Analysi
         elif isinstance(op, O.UpdateProperty):
             obj = arg_ident(0)
             w.emit(f"{member(obj, op.key, False)} {BINARY_TOKENS[op.op]}= {arg(1)};")
+        elif isinstance(op, O.IncrementProperty):
+            out(increment(op.op, member(arg_ident(0), op.key, False)))
+        elif isinstance(op, O.IncrementElement):
+            out(increment(op.op, element(arg_ident(0), op.index, False)))
+        elif isinstance(op, O.IncrementComputedProperty):
+            obj = arg_ident(0)
+            out(increment(op.op, computed(obj, arg(1), False)))
+        elif isinstance(op, O.IncrementSuperProperty):
+            out(increment(op.op, member(Expr(KEYWORD, "super"), op.key, False)))
+        elif isinstance(op, O.CallTaggedTemplate):
+            text = "`" + spell_template_part(op.parts[0])
+            tag = arg_ident(0)
+            for k, part in enumerate(op.parts[1:]):
+                text += "${" + arg(k + 1).text + "}" + spell_template_part(part)
+            out(Expr(CALL, "") + tag + text + "`")
         elif isinstance(op, O.DeleteProperty):
             out(Expr(UNARY, "delete ") + member(arg_ident(0), op.key, op.receiver_optional))
         elif isinstance(op, O.ConfigureProperty):

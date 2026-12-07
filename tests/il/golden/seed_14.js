@@ -1,70 +1,115 @@
 // [builtin_object_instance]
-var o1 = new Date();
+var f0 = Date;
+const o1 = new f0();
+// [string]
+const s2 = "Ë·";
+// [boolean]
+var b4 = true;
 // [integer]
-let n5 = 0b1000110011000001;
-// [object_static]
-var arr7 = Object.values(o1);
-__probe("step", arr7, n5, o1);
-// [type_test]
-const s8 = typeof n5;
-var b10 = s8 === "string";
-__probe("step", b10, s8, arr7, n5, o1);
+const n5 = 0b1000110011000001;
+// [property_assignment]
+o1.then = parseFloat;
+__probe("step", n5, b4, s2, o1, f0);
 // [builtin_object_instance]
-const f12 = Array;
-let arr13 = new f12(2);
-__probe("step", arr13, f12, b10, s8, arr7, n5);
-// [element_assignment]
-o1[3] = arr7;
-__probe("step", arr13, f12, b10, s8, arr7, n5);
-// [number_computation]
-var b17 = !4294967295;
-var n18 = -b17;
-var b19 = !arr7;
-var n20 = s8 * 4294967295;
-b10 % n18;
-let v22 = b19 + n20;
-let b23 = !n20;
-__probe("step", b23, v22, n20, b19, n18, b17);
-function f24(p25, p26) {
-    p25--;
-    const s28 = "length";
-    var o30 = {
-        __proto__: arr7,
+o1[-1];
+let o8 = new Map();
+__probe("step", o8, n5, b4, s2, o1, f0);
+// [object_literal]
+var o18 = {
+    f: b4,
+    b: Map,
+    5: f0,
+    g() {
+        var b12 = typeof n5 === "string";
+        return f0;
+    },
+    set a(p14) {
+        let n16 = 46;
+        var o17 = new Int16Array(n16);
+    },
+};
+__probe("step", o18, o8, n5, b4, s2, o1);
+// [strict_function]
+var f19 = function (p20, p21, p22) {
+    "use strict";
+    return p22;
+};
+// [array]
+var arr23 = [];
+// [strict_function]
+var arr24 = f19(o8, s2, arr23);
+__probe("step", arr24, arr23, f19, o18, o8, n5);
+// [pause_in_try_finally]
+var arr25 = [];
+var arr26 = arr25;
+try {
+    const s27 = "try";
+    arr26.push(s27);
+    let v31 = __pause("in-try");
+    arr26.push(v31);
+} catch (e33) {
+    var s34 = "catch:";
+    arr26.push(s34 + e33);
+    const s37 = "in-catch";
+    const f38 = __pause;
+    const v39 = f38(s37);
+    arr26.push(v39);
+} finally {
+    let s41 = "finally";
+    var n42 = arr26.push(s41);
+}
+__probe("step", arr26, arr25, arr24, arr23, f19, o18);
+// [builtin]
+let f43 = EvalError;
+__probe("step", f43, arr26, arr25, arr24, arr23, f19);
+// [while_loop]
+let n45 = 0;
+while ((() => {
+    let n46 = 6;
+    return n45 < n46;
+})()) {
+    let n49 = n45++;
+}
+__probe("step", n45, f43, arr26, arr25, arr24, arr23);
+function f50(p51, p52, p53, p54) {
+    var arr55 = [Map, Map, s2, arr23];
+    var o57 = new f19(arr25, s2, p53);
+    f19 = n45;
+    n45 = f19;
+    for (let i59 of o57) {
+        Symbol.for("10");
+    }
+    var o65 = {
+        __proto__: arr23,
         m() {
-            super.length -= n18;
+            super.message -= p52;
         },
     };
-    let v32 = o30["m"]();
-    const n33 = 0o171600;
-    p26 = Date;
-    const f34 = Date;
-    const n36 = 12;
-    const o37 = new f34(1970, n36);
-    var o38 = o37;
-    let v39 = v32[10];
-    return b10;
+    o65["m"]();
+    let s68 = f43 ? s2 : "m";
+    let s69 = s2 + s68;
+    return 0;
 }
-for (let i40 = 0; i40 < 10; i40++) {
-    let b42 = f24(arr13, s8);
+for (let i70 = 0; i70 < 10; i70++) {
+    f50(arr26, n45, arr25, parseFloat);
 }
-__probe("warm", f24, b23, v22, n20, b19, n18);
-const n45 = 8;
-var n46 = 4503599627370496.0;
-var n47 = n46 << 2;
-var n48 = Math.trunc(n47);
-const b49 = !n47;
-2 - n48;
-Math.max(n48, b17);
-__probe("step", b49, n48, n47, n46, n45, f24);
-// [do_while_loop]
-const n52 = 0;
-var n53 = n52;
-do {
-    n53++;
-} while ((() => {
-    let n56 = 5;
-    return n53 < n56;
-})());
-__probe("step", n53, n52, b49, n48, n47, n46);
-var b58 = f24(Math, "Ë·");
-__probe("changed", b58, n53, n52, b49, n48, n47);
+__probe("warm", f50, n45, f43, arr26, arr25, arr24);
+// [super_property_update]
+var o74 = {
+    __proto__: o8,
+    m() {
+        super.valueOf **= n45;
+    },
+};
+o74["m"]();
+__probe("step", o74, f50, n45, f43, arr26, arr25);
+// [for_in_loop]
+for (let i77 in arr26) {
+}
+__probe("step", o74, f50, n45, f43, arr26, arr25);
+// [proxy]
+new Proxy(o74, { deleteProperty: f50 });
+__probe("step", o74, f50, n45, f43, arr26, arr25);
+f43 ** f0;
+var n85 = f50(arr24, n5, arr23, Map);
+__probe("changed", n85, o74, f50, n45, f43, arr26);
