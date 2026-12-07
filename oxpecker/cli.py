@@ -617,6 +617,8 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
         print("--judge: engine262 is not installed (npm install --prefix judge)", file=sys.stderr)
         return 2
     options = _gen_options(args)
+    if args.class_compiler > 0:
+        os.environ["OXPECKER_CLASS_COMPILER"] = str(args.class_compiler)     # read by the harness JVMs started below
     mode_jvms = args.workers > 1 if args.mode_jvms is None else args.mode_jvms
     if mode_jvms:
         from .harness.client import ModeClients
@@ -643,7 +645,8 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
                        language_version=args.language_version, client=client, quiet=args.quiet,
                        max_depth=args.max_lineage_depth, verdict=verdict, judge_findings=judge_findings,
                        pipeline=args.pipeline, generators=args.workers if args.workers > 1 else 0, wall_ms=args.wall_ms,
-                       shrink_process=args.workers > 1 if args.shrink_process is None else args.shrink_process)
+                       shrink_process=args.workers > 1 if args.shrink_process is None else args.shrink_process,
+                       rare_energy=args.rare_energy)
     # CPU spent, now that the JVMs and the generator processes have exited and been waited for:
     # this process (picking, comparing; drawing too without --workers) and its children
     t = os.times()
@@ -746,6 +749,12 @@ def main(argv: list[str] | None = None) -> int:
                          "judges and keeps the corpus (drawing is the slow, single-threaded half of the loop)")
     fz.add_argument("--wall-ms", type=int, default=1500,
                     help="a mode's time limit; past it the run counts as timed out (default 1500; oxpecker run and diff use 5000)")
+    fz.add_argument("--class-compiler", type=int, default=0, metavar="N",
+                    help="compile one compiled-mode program in N through ClassCompiler and class files, chosen by the "
+                         "hash of its source (sets OXPECKER_CLASS_COMPILER for the harness JVMs; 0: none)")
+    fz.add_argument("--rare-energy", action=argparse.BooleanOptionalAction, default=True,
+                    help="extend more often the corpus entries that found coverage in Rhino classes few entries found any in "
+                         "(fuzz.Rarity); on by default")
     fz.add_argument("--shrink-process", action=argparse.BooleanOptionalAction, default=None,
                     help="shrink and record new findings in a process of their own, with its own JVM, while the loop "
                          "goes on (default: with --workers)")
