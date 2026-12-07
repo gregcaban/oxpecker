@@ -98,7 +98,14 @@ final class ModeRunner {
             Script script = null;
             try {
                 try {
-                    script = cx.compileString(src, req.sourceName(), line, null);
+                    if (ClassFiles.wanted(mode, src)) {
+                        o.classCompiler = true;
+                        script = ClassFiles.compile(cx, src, req.sourceName(), line);
+                    } else {
+                        script = cx.compileString(src, req.sourceName(), line, null);
+                    }
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("loading the class files of " + req.sourceName(), e);
                 } catch (RhinoException e) {
                     o.status = Outcome.SYNTAX;
                     o.thrown = new Outcome.Thrown();

@@ -18,6 +18,8 @@ public final class Outcome {
     public String mode;
     /** Whether the script actually ran through the bytecode compiler (see ModeRunner#wasCompiled). */
     public Boolean compiledActually;
+    /** True when the compiled mode went through ClassCompiler and class files (ClassFiles). */
+    public Boolean classCompiler;
     public String status;
     /** Canonical form of the script's completion value (status ok only). */
     public String value;

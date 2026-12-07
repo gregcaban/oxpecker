@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from oxpecker import targets
+from oxpecker import HARNESS_BIN, targets
+from oxpecker.harness.client import HarnessClient
 from oxpecker.harness.compare import DISCARD, EQUAL, HARD, JAVA_TYPES, SKIP, SOFT, compare_run
 
 REGRESSIONS = Path(__file__).parent / "regressions"
@@ -120,3 +121,76 @@ def test_test262_known_divergences(target_harness, rhino_target: str, path: Path
     r = target_harness(rhino_target).run(src, source_name=path.name, language_version=250)
     v = compare_run(r)
     assert v.kind == targets.expected_kind(src, rhino_target), v.pretty()
+
+
+CLASS_FILE_PROGRAMS = (
+    "var a = 0; for (var i = 0; i < 5; i++) { a += i; } __probe('sum', a);",
+    "function f(x) { return function () { return x * 2; }; } __probe('closure', f(21)(), f.toString().length > 0);",
+    "function* g() { yield 1; yield 2; } var o = { m() { return [...g()]; } }; __probe('gen', o.m());",
+    "try { null.x; } catch (e) { __probe('caught', e instanceof TypeError); }",
+    "var s = 0; [1, 2, 3].forEach(function (v) { s += v; }); __probe('nested', s, typeof this);",
+)
+
+
+def test_compiled_mode_through_class_files(monkeypatch):
+    """OXPECKER_CLASS_COMPILER=1: every compiled-mode program is compiled by ClassCompiler to class
+    files, loaded and run (harness ClassFiles), with the same outcome as the interpreter; unset,
+    none is. A syntax error is still a syntax error in both modes."""
+    if not HARNESS_BIN.exists():
+        pytest.skip("harness not built: cd harness-java && ./gradlew fatJar")
+    monkeypatch.setenv("OXPECKER_CLASS_COMPILER", "1")
+    with HarnessClient(quiet=True) as client:
+        for k, source in enumerate(CLASS_FILE_PROGRAMS):
+            run = client.run(source, id=f"cf{k}", source_name=f"cf{k}.js")
+            compiled, interpreted = run.results["compiled"], run.results["interpreted"]
+            if not compiled.classCompiler and k == 0:
+                pytest.skip("this harness jar is from before ClassFiles: rebuild it")
+            assert compiled.classCompiler is True and not interpreted.classCompiler
+            assert compiled.status == "ok", (source, compiled)
+            assert compare_run(run).kind in ("equal", "java-types"), (source, compare_run(run))
+        bad = client.run("var = ;", id="cf-syntax", source_name="cf-syntax.js")
+        assert bad.results["compiled"].status == "syntax" and bad.results["interpreted"].status == "syntax"
+    monkeypatch.delenv("OXPECKER_CLASS_COMPILER")
+    with HarnessClient(quiet=True) as client:
+        run = client.run(CLASS_FILE_PROGRAMS[0], id="plain", source_name="plain.js")
+        assert not run.results["compiled"].classCompiler
+
+
+def test_one_program_in_n_goes_through_class_files(monkeypatch):
+    """OXPECKER_CLASS_COMPILER=4: about a quarter, and the same source always the same way."""
+    if not HARNESS_BIN.exists():
+        pytest.skip("harness not built: cd harness-java && ./gradlew fatJar")
+    monkeypatch.setenv("OXPECKER_CLASS_COMPILER", "4")
+    with HarnessClient(quiet=True) as client:
+        first = [bool(client.run(f"__probe('n', {k});", id=f"q{k}", source_name="q.js").results["compiled"].classCompiler)
+                 for k in range(80)]
+        if not any(first):
+            pytest.skip("this harness jar is from before ClassFiles: rebuild it")
+        again = [bool(client.run(f"__probe('n', {k});", id=f"r{k}", source_name="q.js").results["compiled"].classCompiler)
+                 for k in range(80)]
+    assert first == again and 8 <= sum(first) <= 35, sum(first)
+
+
+def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
+    """A Rhino finding the class-file path made (2026-12-07), shown without the harness:
+    harness-java/tools/Jsc.java compiles a source with ClassCompiler and runs the generated main
+    through Rhino's own hook, as `jsc` output is run. A script without a regexp literal runs; one
+    with a regexp literal throws NullPointerException ("this.re" is null), on 1.9.2 and on master
+    4c3d79b: nothing calls the generated _reInit for class files. ClassFiles calls it itself. If
+    this test fails because the second script ran, Rhino fixed it: drop that call and this test."""
+    import os
+    import subprocess
+
+    jar = targets.jar(targets.current())
+    tool = Path(__file__).resolve().parents[1] / "harness-java" / "tools" / "Jsc.java"
+    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    if not jar.exists() or not Path(java).exists():
+        pytest.skip("harness jar or JDK missing")
+
+    def jsc(source: str) -> str:
+        proc = subprocess.run([java, "-cp", str(jar), str(tool), source], capture_output=True, text=True, timeout=120)
+        return proc.stdout + proc.stderr
+
+    assert "ran " in jsc("var x = 1 + 1; if (x !== 2) throw new Error('bad');")
+    out = jsc("var r = /a+/; if (!r.test('caat')) throw new Error('no match');")
+    assert "NullPointerException" in out and "this.re" in out, out[:600]

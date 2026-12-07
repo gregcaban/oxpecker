@@ -22,6 +22,7 @@ class Outcome:
     mode: str
     status: str
     compiledActually: bool | None = None
+    classCompiler: bool | None = None                       # compiled through ClassCompiler and class files (OXPECKER_CLASS_COMPILER)
     value: str | None = None
     valueJavaTypes: str | None = None
     thrown: dict[str, Any] | None = None
