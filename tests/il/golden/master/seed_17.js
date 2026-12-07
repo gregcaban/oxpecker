@@ -1,51 +1,51 @@
-// [float]
-var n2 = 5e-324;
 // [boolean]
-const b3 = false;
-// [undefined]
-var v4 = undefined;
+var b1 = false;
+var b3 = false;
+var arr5 = [10, 8, 2];
+__probe("step", b3, b1);
 // [int_array]
-let arr5 = [10, 8, 2];
-__probe("step", arr5, v4, b3, n2);
-// [float_array]
-var arr6 = [2.2250738585072014e-308];
-__probe("step", arr6, arr5, v4, b3, n2);
-// [number_computation]
-const n8 = 9007199254740991;
-let n9 = 0.1;
-var n10 = ~n8;
-__probe("step", n10, n9, n8, arr6, arr5, v4);
-// [computed_property_retrieval]
-const n11 = arr6[b3];
-__probe("step", n11, n10, n9, n8, arr6, arr5);
-// [computed_property_assignment]
-Math[Math] = n8;
-__probe("step", n11, n10, n9, n8, arr6, arr5);
+var arr6 = [9, 1, 3221225472, 8, 10, 10, 65536, -8, -4, 2];
+__probe("step", arr6, arr5, b3, b1);
 // [integer]
-var n12 = 0o4311;
-__probe("step", n12, n11, n10, n9, n8, arr6);
-// [plain_function]
-Math[n11];
-var f14 = function (p15, p16, p17, p18) {
-    p18 &&= arr6;
-    var v19 = --p17;
-    return p16;
-};
-const f20 = f14(f14, f14, false, arr6);
-__probe("step", f20, f14, n12, n11, n10, n9);
-function f21(p22, p23, p24, p25) {
-    arr5[n11] = n9;
-    p25[8] = n9;
-    const n27 = 0;
-    var n28 = n27;
-    return p23;
+let n7 = 0x3e8;
+__probe("step", n7, arr6, arr5, b3, b1);
+// [array]
+const arr8 = [];
+__probe("step", arr8, n7, arr6, arr5, b3, b1);
+// [number_computation]
+let n11 = 3221225471;
+let n13 = Math.max(undefined, undefined);
+let n14 = Math.imul(9007199254740992, n7);
+__probe("step", n14, n13, n11, arr8, n7, arr6);
+// [type_test]
+var s15 = typeof n7;
+let s16 = "symbol";
+s15 === s16;
+__probe("step", s16, s15, n14, n13, n11, arr8);
+// [typed_array]
+var o20 = new Uint8ClampedArray(23);
+__probe("step", o20, s16, s15, n14, n13, n11);
+// [reassignment]
+let arr21 = arr8;
+arr21 = arr8;
+__probe("step", arr21, o20, s16, s15, n14, n13);
+function f22(p23, p24, p25, p26) {
+    var n28 = 0;
+    return s15;
 }
-for (let i29 = 0; i29 < 100; i29++) {
-    const n31 = 10;
-    const b34 = (i29 % n31) == 0;
-    if (b34) {
-        f14 ||= f14;
+for (let i29 = 0; i29 < 10; i29++) {
+    var n32 = i29 % 5;
+    let n33 = 0;
+    if (n32 == n33) {
+        undefined % arr6;
+        var o38 = {
+            __proto__: arr5,
+            m() {
+                super.done >>>= n33;
+            },
+        };
+        o38["m"]();
     }
-    f21("A¦|", n12, "A¦|", arr5);
+    const s41 = f22(s15, o20, n7, f22);
 }
-__probe("end", f21, f20, f14, n12, n11, n10);
+__probe("end", f22, arr21, o20, s16, s15, n14);

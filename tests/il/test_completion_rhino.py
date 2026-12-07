@@ -36,7 +36,10 @@ FLOORS: dict[str, float] = {
     "compiler-targeted": 0.80,
     "java-interop": 0.85,
     "continuations": 0.70,
-    "objects": 0.85,
+    # objects: 0.85 until 2026-12-07. Over 200 programs main (43771ba) completes 83 % and the builtin and
+    # runtime generators' branch 82 %: the floor sat above the rate, and 40 programs fell under it by chance.
+    "objects": 0.75,
+    "api": 0.75,              # 88 % of 200 with the builtin generators (65 % of 40 before them)
 }
 
 

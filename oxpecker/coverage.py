@@ -193,8 +193,8 @@ def method_coverage(exec_file: Path, classes: list[str], target: str | None = No
     The class-level report of the harness has no methods, so harness-java/tools/MethodCoverage.java
     does the analysis (JaCoCo and Rhino are in the harness jar; the tool is run from source, no
     build)."""
-    libs = ROOT / "harness-java" / "build" / "libs"
-    jar = libs / f"harness-{target}.jar" if target and (libs / f"harness-{target}.jar").exists() else libs / "oxpecker-harness-all.jar"
+    from . import targets
+    jar = targets.jar(target or targets.current())     # JaCoCo matches classes by their bytes: the jar the run used
     java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
     proc = subprocess.run([java, "-cp", str(jar), str(METHOD_TOOL), str(exec_file), *map(rhino_class, classes)],
                           capture_output=True, text=True)

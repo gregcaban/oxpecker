@@ -8,9 +8,9 @@ rendering, not from the drawing:
   * a backreference names "the n-th capturing group, counted modulo how many there are", so it
     always refers to a group that exists (with no group it renders as an empty group);
   * named groups are named by position (`g1`, `g2`, ...), so names are unique;
-  * a named backreference refers to a named group that is already closed where it stands and is
-    not inside another group (Rhino rejects `(?<a>x\\k<a>)`, `\\k<a>(?<a>x)` and `((?<a>x))\\k<a>`
-    as "Invalid named capture referenced", all of which the specification allows);
+  * a named backreference refers to a named group that is not inside another group: Rhino
+    rejects `((?<a>x))\\k<a>` as "Invalid named capture referenced" (1.9.2 and master 4c3d79b),
+    which the specification allows; a reference before its group or inside it is accepted;
   * a quantifier over a term that holds a lookaround anywhere is left out: the `u` flag forbids
     one directly on a lookaround, and Rhino also rejects `(?:(?=a)b)*` under `u` and
     `(?:(?<=a)b)+` under any flags ("Invalid quantifier");
@@ -192,6 +192,27 @@ def groups(tree) -> tuple[int, int]:
     return capturing, named
 
 
+def top_level_named(tree) -> list[int]:
+    """The numbers (1-based, among named groups, in pattern order) of the named groups that are
+    not inside another group."""
+    out: list[int] = []
+    seen = [0]
+
+    def go(n, inside: bool) -> None:
+        if isinstance(n, Group):
+            if n.kind is GroupKind.NAMED:
+                seen[0] += 1
+                if not inside:
+                    out.append(seen[0])
+            go(n.body, True)
+            return
+        for kid in children(n):
+            go(kid, inside)
+
+    go(tree, False)
+    return out
+
+
 def has_lookaround(tree) -> bool:
     return any(isinstance(n, Group) and n.kind in LOOKAROUND for _, n in walk(tree))
 
@@ -254,8 +275,7 @@ def render(tree) -> str:
     """The pattern text of a tree (what goes between the slashes, or into `new RegExp(text)`)."""
     capturing, named = groups(tree)
     named_seen = [0]
-    usable: list[int] = []                  # the named groups a \k may refer to at this point
-    nesting = [0]
+    usable = top_level_named(tree)          # the named groups a \k may refer to
 
     def go(n, top: bool = False) -> str:
         if isinstance(n, Char):
@@ -293,12 +313,7 @@ def render(tree) -> str:
             opener = {GroupKind.CAPTURE: "(", GroupKind.NAMED: f"(?<g{mine}>",
                       GroupKind.NON_CAPTURE: "(?:", GroupKind.LOOKAHEAD: "(?=", GroupKind.NEGATIVE_LOOKAHEAD: "(?!",
                       GroupKind.LOOKBEHIND: "(?<=", GroupKind.NEGATIVE_LOOKBEHIND: "(?<!"}[n.kind]
-            nesting[0] += 1
-            text = opener + go(n.body, True) + ")"
-            nesting[0] -= 1
-            if mine and nesting[0] == 0:
-                usable.append(mine)
-            return text
+            return opener + go(n.body, True) + ")"
         if isinstance(n, Quantified):
             body = go(n.body)
             if has_lookaround(n.body):

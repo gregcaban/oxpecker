@@ -356,7 +356,7 @@ class Writer:
                 self.pending.append(v)
             return
         if lift is Lift.INLINE and self.an.num_uses(v) == 0 and e.type is not OBJECT_LITERAL:
-            self.emit(f"{e};")
+            self.emit(expression_statement(e))
             return
         keyword = LIFT_TOKENS.get(lift, "var")
         name = self.declare(v)
@@ -406,7 +406,7 @@ class Writer:
             name = self.declare(v)
             self.w.emit(f"var {name} = {e};")
         else:
-            self.w.emit(f"{e};")
+            self.w.emit(expression_statement(e))
         self.last_was_probe = False
 
     def as_identifier(self, e: Expr, v: Var) -> Expr:                 # ensureIsIdentifier, 2799-2819
@@ -415,6 +415,16 @@ class Writer:
         name = self.declare(v, f"t{v}")
         self.emit(f"var {name} = {e};")
         return ident(name)
+
+
+def expression_statement(e: "Expr") -> str:
+    """An expression as a statement. One whose text begins with a brace or with `function` is put in
+    parentheses: `{ ...o } * v;` is a block followed by a syntax error (an object literal alone is
+    declared, never emitted bare, but it can be the left operand of what is)."""
+    text = str(e)
+    if text.startswith("{") or text.startswith("function"):
+        return f"({text});"
+    return f"{text};"
 
 
 class LiftError(Exception):

@@ -50,9 +50,11 @@ def test_a_backreference_always_names_a_group_that_exists():
     assert rx.render(Sequence((Group(Char("a")), Group(Char("b")), Backreference(3)))) == r"(a)(b)(?:\2)"
     named = Group(Char("a"), GroupKind.NAMED)
     assert rx.render(Sequence((named, Backreference(0, named=True)))) == r"(?<g1>a)\k<g1>"
-    # Rhino rejects a named reference before its group, inside it, or to one nested in another group
-    assert rx.render(Sequence((Backreference(0, named=True), named))) == "(?:)(?<g1>a)"
+    # a reference before its group or inside it is fine; Rhino rejects one to a group nested in another
+    assert rx.render(Sequence((Backreference(0, named=True), named))) == r"\k<g1>(?<g1>a)"
     assert rx.render(Sequence((Group(named), Backreference(0, named=True)))) == "((?<g1>a))(?:)"
+    both = Sequence((Group(named), Group(Char("b"), GroupKind.NAMED), Backreference(0, named=True)))
+    assert rx.render(both) == r"((?<g1>a))(?<g2>b)\k<g2>"
 
 
 def test_named_groups_are_named_by_position():

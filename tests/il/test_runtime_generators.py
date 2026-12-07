@@ -88,6 +88,18 @@ def test_tagged_template_lifts_the_tag_and_the_parts():
         O.CallTaggedTemplate(())
 
 
+def test_an_expression_statement_that_begins_with_an_object_literal_is_parenthesised():
+    """`{ ...o } * v;` parses as a block and then fails: seed 2078 of the completion test, the
+    first program in which an object literal was the left operand of an unused expression."""
+    b = Builder()
+    x = b.declare(b.load_int(1))
+    with b.object_literal() as lit:
+        lit.copy_properties(x)
+    b.binary(lit.result, x, O.BinaryOperator.MUL)
+    text = js(b)
+    assert "({ ...n1 } * n1);" in text, text
+
+
 EMITS = {
     "property_increment": (O.IncrementProperty, O.IncrementElement, O.IncrementComputedProperty),
     "super_property_increment": (O.IncrementSuperProperty,),

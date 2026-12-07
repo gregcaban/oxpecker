@@ -166,7 +166,7 @@ def test_lineage_cache_serves_added_entries_and_replays_loaded_ones():
 def test_a_missed_entry_is_rebuilt_from_its_parent_exactly_as_a_full_replay(tmp_path: Path):
     """A cache miss replays only the entry's own round on top of its parent's lineage; on the
     three-hour corpus a full replay cost about 0.23 s per mutation step (lineages to 19 steps)."""
-    fuzz(corpus_dir=tmp_path / "corpus", options=OPTIONS, iterations=150, steps=STEPS, seed=4, runner=FakeRunner(),
+    fuzz(corpus_dir=tmp_path / "corpus", options=OPTIONS, iterations=150, steps=STEPS, seed=5, runner=FakeRunner(),
          findings_dir=tmp_path / "findings", shrink_budget=5, quiet=True, pipeline=False)   # this seed's corpus, drawn in step
     corpus = Corpus(tmp_path / "corpus")
     children = [e for e in corpus.entries if e.parent is not None]

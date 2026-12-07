@@ -194,3 +194,17 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
     assert "ran " in jsc("var x = 1 + 1; if (x !== 2) throw new Error('bad');")
     out = jsc("var r = /a+/; if (!r.test('caat')) throw new Error('no match');")
     assert "NullPointerException" in out and "this.re" in out, out[:600]
+
+
+def test_an_uncaught_exception_of_a_host_method_is_a_throw_not_a_crash(harness):
+    """`J.list().get(98)` throws the list's IndexOutOfBoundsException: a script can catch it, and
+    uncaught it ends the script as a thrown value does, the same in both modes. It was reported as
+    an engine crash, a hard finding of nothing (the campaign of 2026-12-07 recorded one)."""
+    run = harness.run("__probe('before', 1); J.list().get(98); __probe('after', 2);", id="host-throw", source_name="host-throw.js")
+    for mode in ("interpreted", "compiled"):
+        out = run.results[mode]
+        assert out.status == "throw" and out.thrown["name"] == "JavaException", out
+        assert "IndexOutOfBoundsException" in out.thrown["message"]
+    assert compare_run(run).kind in (EQUAL, JAVA_TYPES)
+    caught = harness.run("try { J.intArray(-1); } catch (e) { __probe('caught', typeof e); }", id="host-caught", source_name="host-caught.js")
+    assert caught.results["interpreted"].status == "ok" and compare_run(caught).kind in (EQUAL, JAVA_TYPES)
