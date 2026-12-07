@@ -47,7 +47,7 @@ difference). §5.7 has the example.
 
 ## 2. The map
 
-Fifty entries (48 reproducers, two of them symptoms of one cause, plus the two seeds,
+Fifty-two entries (50 reproducers, two of them symptoms of one cause, plus the two seeds,
 the continuation difference and the soft record), grouped by the part of Rhino that is wrong.
 "Right" names the mode that follows the spec; "both wrong" means neither does.
 
@@ -59,13 +59,14 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
 | 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of` | interpreted |
 | 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed) | interpreted |
-| 5.5 Java exceptions escaping both modes | 17 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
+| 5.5 Java exceptions escaping both modes | 18 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
 | 5.6 Expected differences | continuations | by design |
 | 5.7 Soft | Symbol comparison message | neither |
 | 5.8 Compiled `super` in a block with `let`/`const`, a `with` block or a `for (let ...)` body | `ClassCastException` at the super reference (two reproducers) | interpreted |
 | 5.9 Compiled `with` over a Java object | `ClassCastException` at the first name read in the block | interpreted |
 | 5.10 Compiled rest parameter of a direct-call target | `rest` is the first extra argument, not an array | interpreted |
 | 5.11 Labelled `for` with a loop in a function in its head | `continue L`: compiled "unlocated label", interpreted skips the update | both wrong |
+| 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
 
 ## 3. Compiled mode's integer typing
 
@@ -413,7 +414,7 @@ escape. A plain (non-generator) function behaves. Rhino's own expectation file t
 
 ### 5.5 Java exceptions escaping both modes
 
-Seventeen reproducers where the bug is in a builtin, the parser or the front end shared by both
+Eighteen reproducers where the bug is in a builtin, the parser or the front end shared by both
 modes, and a raw Java exception comes out of the engine past any JS `try/catch`. They are not
 mode divergences; the harness classes a crash as `hard` so they surface anyway. Grouped by what
 should have happened instead.
@@ -441,12 +442,16 @@ The first entry of `tests/findings/hard.jsonl`, `Array.indexOf()` crashing in
 | `t262-bigint-asintn-large-bits-crash.js` | `BigInt.asIntN(4294967295, 1n)` | `ArithmeticException: BigInteger would overflow` |
 | `string-doubling-overflow-negative-array-size.js` | `s += s` until length is exactly 2^31 | `NegativeArraySizeException` |
 | `typedarray-from-array-length-2-31-illegalstate-both-modes.js` | `a[2147483647] = 0; new Uint8ClampedArray(a)` | `IllegalStateException: list.length (2147483648) exceeds Integer.MAX_VALUE` |
+| `string-padstart-length-2-53-crashes-both-modes.js` | `"m".padStart(2**53)` | `StringIndexOutOfBoundsException: String index out of range: -2` |
 
 The last row is the array form of the first: 1.9.2 throws the RangeError for the array-like
 `{length: 2**53}` but not for a real array of length 2^31; master `4c3d79b` runs past the time
 limit on it instead. `new Int8Array(2147483646)` is a third shape of the missing size check
 (`OutOfMemoryError: Requested array size exceeds VM limit`, after which the harness restarts
-its JVM); it has no regression file because the error depends on the JVM's limits.
+its JVM); it has no regression file because the error depends on the JVM's limits. `padStart`
+converts its target length to an int that wraps negative (`padStart(3221225471)` fails at index
+-1073741826); a small length works. On 1.9.2 and on master `4c3d79b`, found by the first
+campaign in which a string was a method's receiver (2026-12-04).
 
 **Should be an Invalid Date** (range check missing):
 
@@ -607,6 +612,27 @@ the label's continue target, which the parser assigns to the next loop it finish
 label. Found by `oxpecker fuzz` on 1.9.2 (seeded three-hour campaign, 2026-11-01: a
 destructuring `for (let [a, b] = (() => { ... for (let i ...) {} })(); ...)` with `continue
 L85`); the loop's shrinker left 24 lines, reduced by hand. Not checked on master `b95f75d`.
+
+### 5.12 Interpreted object spread of a number
+
+`interpreted-object-spread-of-number-copies-java-members.js`
+
+```js
+var o = { ...127 };
+Object.keys(o);   // interpreted: ["getClass", "wait", "readResolve", "hashCode", "notifyAll",
+                  //               "equals", "toString", "class", "notify"]
+                  // compiled:    []
+```
+
+In the interpreter a number spread into an object literal reaches the copy as a
+`java.lang.Integer` and is wrapped as a Java object, whose members are then copied as own
+properties. Compiled code gives an object without properties, which is what the spec gives (a
+number has no own enumerable properties) and what engine262 gives. A string spreads correctly
+in both modes (`{0: "a", 1: "b"}`), a boolean gives `{}` in both, and `Object.assign({}, 127)`
+gives `{}` in both: it is the spread in an interpreted literal alone. On 1.9.2 and on master
+`4c3d79b`. Found by `oxpecker fuzz` on master (2026-12-07), the first campaign with a
+generator of object literals with a spread; the loop shrank it to `var o6 = { ...2147483646 };`
+and a probe.
 
 ## 6. Where the findings came from, and what is left unsorted
 
@@ -795,3 +821,79 @@ prototype shape is a new signature for one bug) and too coarse when only the sta
 (unrelated compiled-mode throws share one), so the first program per signature in `hard.jsonl`
 is what to read after a campaign; and a reproducer that prints a host object is a harness
 question before it is a Rhino one.
+
+### The generator campaigns of 2026-12-04 and 2026-12-07 (Rhino master)
+
+Three hours of the campaign of 2026-11-17 ended at 59.8 % of Rhino's lines with the coverage
+curve flat, because of what the generators wrote: a string was a method's receiver in 5 calls of
+1 372 sampled programs, 60 of the 513 probed methods had typed parameters, no program made a
+promise, a `DataView` or an `ArrayBuffer`, and a regexp literal reached a call that runs it in
+0.3 % of programs. `docs/design-generation-layer.md` §26 has what was added. Measured on
+master `4c3d79b`, each run 27 minutes from an empty corpus with seed 11, five generator
+processes, a JVM per mode and the shrink process (kept under `runs/gen-cov-*`, not checked in):
+
+| | main `43771ba` | builtin generators | and the runtime constructs, rare-probe energy | and one compiled program in four through class files |
+|---|---|---|---|---|
+| lines | 50.0 % (25 785 of 51 528) | 56.2 % | 58.0 % | 58.5 % |
+| branches | 43.3 % | 50.3 % | 52.0 % | 52.1 % |
+| runs | 62 947 (38.9 a second) | 52 284 (32.3) | 52 096 (32.2) | 49 009 (29.6) |
+| corpus entries | 1 622 | 2 043 | 2 235 | 2 087 |
+| `optimizer.ClassCompiler`, lines never run | 211 of 211 | 211 | 211 | 30 |
+
+One run each: the run-to-run spread was not measured, so differences of a point between
+neighbouring columns are indications. Master's total includes code the harness cannot reach
+(a second interpreter, source maps, CommonJS: several thousand lines never loaded). Lines never run, main against the last column (nested
+classes included):
+
+| class | main | all steps | of |
+|---|---|---|---|
+| `regexp.NativeRegExp` | 1 476 | 577 | 2 605 |
+| `NativeString` | 524 | 57 | 767 |
+| `NativePromise` | 506 | 85 | 527 |
+| `NativeDate` | 253 | 98 | 1 047 |
+| `typedarrays.NativeDataView` | 205 | 28 | 235 |
+| `regexp.UnicodeProperties` | 205 | 49 | 205 |
+| `optimizer.ClassCompiler` | 211 | 30 | 211 |
+| `optimizer.BodyCodegen` | 585 | 398 | 2 636 |
+| `NativeProxy` | 264 | 141 | 454 |
+| `NativeGlobal` | 157 | 47 | 365 |
+| `CodeGenerator` | 277 | 168 | 1 224 |
+| `ScriptRuntime` | 827 | 717 | 2 777 |
+| `Interpreter` | 673 | 585 | 2 249 |
+| `ScriptableObject` | 571 | 534 | 1 114 |
+
+**What Rhino got wrong**, each checked by hand on 1.9.2 and on master `4c3d79b`:
+
+- Two regressions: `padStart` with a length of 2^53 (§5.5) and the interpreted object spread
+  of a number (§5.12).
+- A regexp literal in a script compiled ahead of time fails. `ClassCompiler.compileToClassFiles`
+  is what `jsc` uses; run through Rhino's own hook (`OptRuntime.main`), such a script throws
+  `NullPointerException` ("this.re" is null) at its first regexp literal, because the generated
+  `_reInit` that fills the table of compiled regexps is called by `Codegen.defineClass` for a
+  script compiled in memory and by nothing for class files. `harness-java/tools/Jsc.java` shows
+  it with Rhino's classes alone and `tests/test_harness.py` runs it. The harness's class-file
+  path calls `_reInit` and `_qInit` itself; with that, 150 generated programs gave the same
+  compiled outcome through class files as through `compileString`.
+- The optional call of a computed member throws where it should be skipped: `o["g"]?.()` is a
+  `TypeError` ("Cannot find function g.") while `o.g?.()` is `undefined`, and `u?.["g"]()` on
+  an undefined `u` is a `TypeError` too. Both modes agree, so there is no regression file; the
+  generator that writes the form wraps it in a `try`.
+- Three regexps the specification allows are rejected as a `SyntaxError`, in both modes: a
+  named backreference to a group nested in another group (`((?<a>x))\k<a>`, "Invalid named
+  capture referenced"; before its group or inside it is accepted), the class `[\u0391-\u03C9]`
+  under the `i` flag ("invalid range in character class"; without `i` it compiles), and a
+  quantifier over a group that holds a lookaround (`(?:(?=a)b)*` under `u`, `(?:(?<=a)b)+`
+  under any flags: "Invalid quantifier"). `il.regexp.render` avoids all three, so they are
+  recorded here and nowhere else. On 1.9.2 the flags `u` and `i` cannot be combined.
+
+**Not triaged.** The three campaigns with the new generators recorded 17, 21 and 20 new signatures
+(an empty known set on master, so most are the known families in new shapes: engine262 labelled
+21 compiled-wrong, 11 interpreted-wrong, 10 all-wrong, 13 not judged and two Rhino extensions).
+Beyond the two regressions above, the short reproducers look like known ones (the rest parameter of a direct-call
+target, §5.10; BigInt in a number-typed local, §3.4; the string-iterator `NullPointerException`
+of §5.5). The longer ones (crashes in `ScriptableObject` descriptors, an
+`ArrayIndexOutOfBoundsException` and a `FAILED ASSERTION` in the interpreter among them) have
+not been read. Run alone over 60 seeds on master, `generator_protocol` gave a hard verdict
+three times and `proxy_operations` an engine crash twice; those are not read either. One of the second campaign's was the
+harness's: an uncaught exception of a host method (`J.list().get(98)`) counted as an engine
+crash; it is a thrown `JavaException` in both modes since.
