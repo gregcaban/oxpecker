@@ -688,7 +688,22 @@ Three findings of the campaign of 2026-12-08 that 1.9.2 does not have (their fil
 where `Script.exec` gives the global object (`typeof this` is still `"object"`; `256 / this`
 is `Infinity`). The harness takes that entry point for interpreted code whenever the source
 names `__pause` or `Continuation`, so a string holding the name is enough; four signatures of
-the campaign were this. Seen through the harness only, not yet with Rhino's classes alone.
+the campaign were this. It is Rhino's behaviour and not the harness's:
+`harness-java/tools/ThisUnderContinuations.java` runs one interpreted script on a scope from
+`initSafeStandardObjects()` with Rhino's classes alone, and `tests/test_harness.py` runs the
+tool on both targets.
+
+| entry point | 1.9.2 | master 4c3d79b |
+|---|---|---|
+| `Context.evaluateString(scope, ...)` | global object | global object |
+| `Script.exec(cx, scope)` (deprecated) | global object | undefined |
+| `Context.executeScriptWithContinuations(script, scope)` | global object | undefined |
+
+On master a scope is a `VarScope` and no longer an object, and the global object is held
+beside it (`TopLevel.getGlobalThis()`); the entry points that take no `this` no longer have
+one to fall back on. The harness's plain path passes the global object to the three-argument
+`Script.exec`, which is why compiled code has it; `executeScriptWithContinuations` has no
+such parameter, so an embedder cannot give a script run that way its global object.
 
 **A compiled generator's `finally` after an inner generator.**
 `master-compiled-generator-finally-after-inner-generator.js`: a generator whose `try` body

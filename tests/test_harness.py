@@ -226,6 +226,38 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
     assert "NullPointerException" in out and "this.re" in out, out[:600]
 
 
+def test_top_level_this_under_continuations_is_rhinos():
+    """The master-only finding of tests/regressions/master-interpreted-this-undefined-under-continuations.js
+    shown without the harness: harness-java/tools/ThisUnderContinuations.java runs one interpreted
+    script through Script.exec(cx, scope), Context.evaluateString and
+    Context.executeScriptWithContinuations(script, scope) on a scope from initSafeStandardObjects().
+    On 1.9.2 top-level `this` is the global object by all three. On master 4c3d79b it is undefined
+    by executeScriptWithContinuations and by the deprecated two-argument exec, and the global
+    object by evaluateString: Rhino's behaviour, and nothing in how the harness's Scopes calls it
+    (the harness passes the global object to the three-argument exec, which the entry point for
+    continuations has no parameter for). If this fails on master because all three give the
+    global object, Rhino changed it: the regression then expects equal there too."""
+    import os
+    import subprocess
+
+    target = targets.current()
+    jar = targets.jar(target)
+    tool = Path(__file__).resolve().parents[1] / "harness-java" / "tools" / "ThisUnderContinuations.java"
+    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    if not jar.exists() or not Path(java).exists():
+        pytest.skip("harness jar or JDK missing")
+    proc = subprocess.run([java, "-cp", str(jar), str(tool)], capture_output=True, text=True, timeout=120)
+    lines = dict(line.split(": ", 1) for line in proc.stdout.splitlines() if ": " in line)
+    assert set(lines) == {"exec", "evaluateString", "executeScriptWithContinuations"}, proc.stdout + proc.stderr
+    is_global = "object undefined=false global=true"
+    is_undefined = "object undefined=true global=false"
+    assert lines["evaluateString"] == is_global, lines
+    if targets.get(target).api == "1":
+        assert lines["exec"] == is_global and lines["executeScriptWithContinuations"] == is_global, lines
+    else:
+        assert lines["exec"] == is_undefined and lines["executeScriptWithContinuations"] == is_undefined, lines
+
+
 def test_an_uncaught_exception_of_a_host_method_is_a_throw_not_a_crash(harness):
     """`J.list().get(98)` throws the list's IndexOutOfBoundsException: a script can catch it, and
     uncaught it ends the script as a thrown value does, the same in both modes. It was reported as
