@@ -1007,12 +1007,20 @@ the long ones shrunk with `oxpecker shrink` and the new-looking ones reduced by 
 The loop counted the known ones as new because a campaign on master starts with an empty known
 set. Five regressions were added for the new causes.
 
-**The harness's own, not fixed:** when the instruction limit fires while the harness drains
-the promise jobs, the interpreted outcome is a crash (`IllegalStateException:
+**The harness's own, fixed since:** when the instruction limit fired while the harness drained
+the promise jobs, the interpreted outcome was a crash (`IllegalStateException:
 InvocationTargetException` out of `RhinoCompat.drainMicrotasks`, which calls Rhino
-reflectively) where the compiled one is a timeout. The thenables of the promise generators,
-which can resolve without end, make it reachable. The fix is to unwrap the reflective
-exception there.
+reflectively) where the compiled one was a timeout. It needs a program that asks for
+continuations (the reproducer names `__pause` in a function never called): Rhino runs the
+jobs itself when a top-level call ends, which is where the compiled mode's limit fired, but
+not after `executeScriptWithContinuations`, so the interpreter's jobs ran in the harness's
+own drain, where nothing unwrapped the exception. `drainMicrotasks` now rethrows the
+cause, and whatever a job throws is classified as it is for the body
+(`test_budget_timeout_during_promise_jobs_in_both`). Seen while writing that test and not
+fixed: a thenable that resolves with itself from a `then` without a branch
+(`then(resolve) { resolve(t); }`) queues jobs without end and is never stopped by the
+instruction limit, in either mode on either target; the watchdog ends it after the wall limit
+and the JVM is restarted. With a loop in the `then` the limit fires.
 
 **The 10 soft signatures** are a timeout or a stack overflow in one mode only, but for one
 difference of error messages; two were read and neither is a bug, the rest were not read.

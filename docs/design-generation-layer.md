@@ -1554,8 +1554,10 @@ changed during a run for the same reason.
 - The findings of the three 27-minute December campaigns are not triaged; the 49 hard signatures
   of the hour-long one of 2026-12-08 are (`docs/findings-explained.md` §7): 11 from five new
   causes, 37 known, one the harness's.
-- `RhinoCompat.drainMicrotasks` reports an instruction-limit timeout during the promise jobs as
-  an interpreter crash (a reflective `InvocationTargetException` not unwrapped).
+- An endless chain of promise jobs whose `then` has no branch (`then(resolve) { resolve(t); }`
+  resolving with the thenable itself) is not stopped by the instruction limit, only by the
+  watchdog, which costs a JVM restart. (The timeout during the promise jobs that was reported
+  as an interpreter crash is fixed: `RhinoCompat.drainMicrotasks` rethrows the cause.)
 - Coverage is near its plateau for this generator set at an hour on master (59.2 % of lines
   against 58.5 % at 27 minutes).
 - The run-to-run spread of coverage is not measured: one run per configuration so far.

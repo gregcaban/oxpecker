@@ -67,6 +67,36 @@ def test_budget_timeout_in_both(harness):
     assert compare_run(r).kind == DISCARD
 
 
+def test_budget_timeout_during_promise_jobs_in_both(harness):
+    """The instruction limit fires in a promise job after the script's body has ended. Rhino runs
+    the jobs itself when a top-level call ends, but not after executeScriptWithContinuations, which
+    the interpreted mode goes through when continuations are requested: there the harness drains
+    them, by a reflective call of Context.processMicrotasks, and it reported the timeout as a
+    crash (IllegalStateException: InvocationTargetException), a hard finding of nothing against
+    the compiled mode's timeout (the campaign of 2026-12-08 recorded one). An exception a job
+    throws is classified as the body's is, too.
+
+    The `then` has a loop on purpose: Rhino reports instructions to its observer at branches, and
+    the same thenable without one (`then(resolve) { resolve(t); }`) is never stopped by the
+    instruction limit in either mode, only by the watchdog, which costs the JVM."""
+    endless = "var t = { then(resolve) { for (var i = 0; i < 10; i++) {} resolve(t); } }; Promise.resolve(t); __probe('body', 1);"
+    one_job = "Promise.resolve(1).then(function () { while (true) {} }); __probe('body', 1);"
+    for name, source in (("jobs-endless", endless), ("job-loops", one_job)):
+        for continuations in (True, False):
+            run = harness.run(source, id=name, source_name=name + ".js", wall_ms=5000, instruction_budget=200000,
+                              continuations=continuations)
+            for mode in ("interpreted", "compiled"):
+                out = run.results[mode]
+                assert out.status == "timeout" and out.reason == "instructions", (continuations, out)
+                assert len(out.trace) == 1, out
+            assert compare_run(run).kind != HARD
+    thrower = "var t = { then() { null.x; } }; Promise.resolve(t).then(null, function (e) { __probe('rejected', e instanceof TypeError); });"
+    for continuations in (True, False):
+        run = harness.run(thrower, id="jobs-throw", source_name="jobs-throw.js", continuations=continuations)
+        assert all(o.status == "ok" and len(o.trace) == 1 for o in run.results.values()), run.results
+        assert compare_run(run).kind in (EQUAL, JAVA_TYPES)
+
+
 def test_stack_overflow_is_resource(harness):
     r = harness.run("function f() { return f() + 1; } f();")
     assert all(o.status == "resource" for o in r.results.values())
