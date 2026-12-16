@@ -1551,7 +1551,13 @@ changed during a run for the same reason.
 
 ## 27. Open items
 
-- The findings of the December campaigns are not triaged (`docs/findings-explained.md` §7).
+- The findings of the three 27-minute December campaigns are not triaged; the 49 hard signatures
+  of the hour-long one of 2026-12-08 are (`docs/findings-explained.md` §7): 11 from five new
+  causes, 37 known, one the harness's.
+- `RhinoCompat.drainMicrotasks` reports an instruction-limit timeout during the promise jobs as
+  an interpreter crash (a reflective `InvocationTargetException` not unwrapped).
+- Coverage is near its plateau for this generator set at an hour on master (59.2 % of lines
+  against 58.5 % at 27 minutes).
 - The run-to-run spread of coverage is not measured: one run per configuration so far.
 - The core runtime still has the most lines never run (`ScriptRuntime` 743, `Interpreter` 585,
   `ScriptableObject` 528): what the method report lists now is E4X, `for each`, array
