@@ -58,7 +58,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.1 Interpreter and `super` references | computed `super[k]` update, `super.x++` on a string, `super.p ||=` write-back, `super.p /=` receiver, GetSuperBase ordering (seed) | compiled |
 | 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, `apply` with an array from a local into a rest parameter (crash), re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
 | 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of` | interpreted |
-| 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed) | interpreted |
+| 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed), the block scope lost at a `yield` after a try/catch | interpreted |
 | 5.5 Java exceptions escaping both modes | 18 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
 | 5.6 Expected differences | continuations | by design |
 | 5.7 Soft | Symbol comparison message | neither |
@@ -68,7 +68,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.11 Labelled `for` with a loop in a function in its head | `continue L`: compiled "unlocated label", interpreted skips the update | both wrong |
 | 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
 | 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator` | compiled |
-| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, a compiled generator's `finally` after an inner generator, a typed array from the array iterator prototype | compiled; interpreted; neither |
+| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, a typed array from the array iterator prototype | compiled; neither |
 
 ## 3. Compiled mode's integer typing
 
@@ -432,6 +432,51 @@ escape. A plain (non-generator) function behaves. Rhino's own expectation file t
 `tests/seeds/test262-completion-values-fn-finally-abrupt.js`), which is the same
 `finally`-completion machinery, so these two are worth probing together.
 
+**The block scope lost at a `yield` after a try/catch.**
+`compiled-generator-scope-lost-at-yield-after-try-catch.js`, on 1.9.2 and on master 4c3d79b:
+
+```js
+function* g(p) {
+  {
+    let o = 1;
+    try { p; } catch (e) { }
+    yield 5;
+    typeof o;      // compiled, master: "undefined"
+  }
+  typeof p;        // compiled, master: "undefined"; 1.9.2 crashes on leaving the block
+}
+```
+
+A compiled generator that yields inside a block scope (a block declaring `let`, a `with`)
+after a try/catch statement resumes in the function's own scope, and leaving the block then
+drops one scope too many. On 1.9.2 that is `ClassCastException: NativeCall cannot be cast to
+NativeWith`, which the script cannot catch. On master, where the chain is not cast, it is
+silent: the block's `let` is not defined after the yield, the generator's own parameters and
+variables are not defined after the block (a read is a `ReferenceError`, an assignment to the
+`let` creates a global), and two blocks deep with two try/catch statements it is a
+`NullPointerException` (the scope is null). The interpreter and engine262 keep the scopes.
+
+The cause, read in master's `BodyCodegen` and `IRFactory`: the scope lives in a JVM local
+that a generator's prologue sets to the activation on every resumption, and
+`generateSaveLocals` saves it across a yield only while the code generator's reference count
+for that local is not zero. The count goes up for each scope entered (`ENTER_SCOPE`,
+`ENTERWITH`, `CATCH_SCOPE`) and down for each `LEAVE_SCOPE` the code generator visits.
+`IRFactory` emits one `CATCH_SCOPE` and two `LEAVE_SCOPE` for a catch clause, one on the way
+out of the catch body and one for a catch condition that does not hold; at run time one of
+them executes, but the count is kept while generating and takes both. So every try/catch
+lowers the count by one for the rest of the function, and one scope deep it reaches zero.
+The count predicts every variant tried: two scopes deep with one try/catch agrees and with
+two fails; a try/catch at function level before the block is enough, with none in the
+block; try/finally without a catch, a `yield` inside the `try`, and a `yield` before the
+try/catch all agree, and so does an empty `try` (why was not looked at). On 1.9.2 a block that
+declares only `const` agrees, since it makes no scope object there, which is why the
+campaign's program (a `const` in the block) differed on master only.
+
+The campaign of 2026-12-08 found it as a 35-line program whose `finally` read the
+generator's parameter after an inner generator had been created and run, and the first
+write-up called it master-only and tied it to the inner generator. Neither holds: the inner
+generator only happened to sit beside the `const` and the try/catch.
+
 ### 5.5 Java exceptions escaping both modes
 
 Eighteen reproducers where the bug is in a builtin, the parser or the front end shared by both
@@ -679,8 +724,9 @@ were this.
 
 ### 5.14 Master only
 
-Three findings of the campaign of 2026-12-08 that 1.9.2 does not have (their files carry
-`oxpecker-expect[1.9.2]: equal`).
+Two findings of the campaign of 2026-12-08 that 1.9.2 does not have (their files carry
+`oxpecker-expect[1.9.2]: equal`). A third first filed here, a compiled generator whose
+`finally` does not find the generator's parameter, is in 1.9.2 as well and is in §5.4.
 
 **Top-level `this` under continuations.**
 `master-interpreted-this-undefined-under-continuations.js`: in a script run through
@@ -704,14 +750,6 @@ beside it (`TopLevel.getGlobalThis()`); the entry points that take no `this` no 
 one to fall back on. The harness's plain path passes the global object to the three-argument
 `Script.exec`, which is why compiled code has it; `executeScriptWithContinuations` has no
 such parameter, so an embedder cannot give a script run that way its global object.
-
-**A compiled generator's `finally` after an inner generator.**
-`master-compiled-generator-finally-after-inner-generator.js`: a generator whose `try` body
-creates and runs an inner generator (with its own try/catch/finally) between two yields
-throws `ReferenceError` for its own parameter on the third `next()` in compiled code; the
-interpreter runs the `finally`. Thirty-five lines, not reduced further: without the inner
-generator, with one that is not run, or with an inner function that is not a generator, the
-modes agree. Two signatures.
 
 **A typed array from the array iterator prototype.**
 `master-typed-array-from-array-iterator-prototype-npe-both-modes.js`:
@@ -740,7 +778,7 @@ of §5.5.
 | `oxpecker fuzz` on 1.9.2, seeded three-hour campaign, 2026-11-01 | 5.11 |
 | `oxpecker fuzz` on 1.9.2, hour-long campaign with generator processes, 2026-11-17 | 5.5 `Date`, typed array from a 2^31 array, Java string `__proto__`; 5.8 second form |
 | `oxpecker fuzz` on master, 27-minute campaigns with the new generators, 2026-12-04 and 07 | 5.5 `padStart`, 5.12 |
-| `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.13, 5.14 |
+| `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
 
 Everything still under `tests/findings/` maps to a family above:
 
@@ -1008,7 +1046,7 @@ the long ones shrunk with `oxpecker shrink` and the new-looking ones reduced by 
 
 | | signatures |
 |---|---|
-| new, five causes: `return()` into a `finally` that yields (§5.13, 3), `this` under continuations on master (§5.14, 4), a compiled generator's `finally` after an inner generator on master (§5.14, 2), a typed array from the array iterator prototype on master (§5.14, 1), `apply` with an array from a local into a rest parameter (§5.2, 1) | 11 |
+| new, five causes: `return()` into a `finally` that yields (§5.13, 3), `this` under continuations on master (§5.14, 4), a compiled generator's block scope lost at a `yield` after a try/catch (§5.4, 2; first taken for master-only), a typed array from the array iterator prototype on master (§5.14, 1), `apply` with an array from a local into a rest parameter (§5.2, 1) | 11 |
 | the harness's own | 1 |
 | `++` wrapping at int32 (§3.2) | 5 |
 | BigInt in a number-typed local (§3.4), one through the new `--o[k]` | 6 |
