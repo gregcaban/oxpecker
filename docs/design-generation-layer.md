@@ -1551,9 +1551,17 @@ changed during a run for the same reason.
 
 ## 27. Open items
 
-- The findings of the three 27-minute December campaigns are not triaged; the 49 hard signatures
-  of the hour-long one of 2026-12-08 are (`docs/findings-explained.md` §7): 11 from five new
-  causes, 37 known, one the harness's.
+- The findings of the December campaigns are triaged (`docs/findings-explained.md` §7): the 49
+  hard and 10 soft signatures of the hour-long one of 2026-12-08, and the 48 hard and 9 soft of
+  the three 27-minute ones. Nine new causes in all, each a regression. Not read: the hard
+  verdicts `generator_protocol` and `proxy_operations` gave when run alone over 60 seeds.
+- A soft finding that is a timeout in one mode is most often a hard family behind the
+  instruction limit (three of the 9 soft signatures of the 27-minute campaigns and three of the
+  hour-long one's 10) or the limit itself (compiled code counts more instructions for a loop of
+  closures). Re-running a soft timeout with a larger limit before recording it would sort the
+  two.
+- Programs that end in the watchdog cost a JVM; the one read is a native loop over an array
+  whose length was set to 2^32 - 2, which the instruction limit cannot stop.
 - An endless chain of promise jobs whose `then` has no branch (`then(resolve) { resolve(t); }`
   resolving with the thenable itself) is not stopped by the instruction limit, only by the
   watchdog, which costs a JVM restart. (The timeout during the promise jobs that was reported
