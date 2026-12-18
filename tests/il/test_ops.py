@@ -49,6 +49,7 @@ ALLOWED_TEXT_FIELDS = {
     ("LoadString", "value"),             # the characters of a string literal
     ("LoadRegExp", "pattern"),           # a regexp pattern
     ("CreateTemplateString", "parts"),   # the fixed parts of a template literal
+    ("CallTaggedTemplate", "parts"),     # the same, of a tagged template
 }
 
 

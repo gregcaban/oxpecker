@@ -77,3 +77,25 @@ def test_a_harness_run_records_a_curve_and_the_jars_coverage(cov_client, tmp_pat
     assert 0 < cov["lines"][0] < cov["lines"][1] and "org.mozilla.javascript.optimizer" in cov["packages"]
     assert cov["missed"] and all(l_cov < l_tot for _, l_cov, l_tot, _, _ in cov["missed"])
     assert json.loads((tmp_path / "corpus" / "last-run.json").read_text())["coverage"]["lines"] == cov["lines"]
+
+
+def test_methods_are_listed_by_lines_missed_with_never_entered_marked():
+    text = "\n".join(["org.mozilla.javascript.Foo\ta\t(Lorg/mozilla/javascript/Context;[Ljava/lang/Object;I)V\t10\t6\t9\t1",
+                      "org.mozilla.javascript.Foo\tb\t()V\t30\t4\t4\t0",
+                      "org.mozilla.javascript.Foo$In\tc\t()V\t40\t1\t5\t1",
+                      "org.mozilla.javascript.Foobar\td\t()V\t50\t9\t9\t0"])
+    out = coverage.format_methods(coverage.parse_methods(text), ["Foo"], min_missed=3).splitlines()
+    assert out[0].startswith("Foo: 11 of 18 lines never run in 3 methods; 2 with >= 3 missed")
+    assert out[1].split() == ["6", "of", "9", "line", "10", "a(Context,Object[],int)"]
+    assert out[2].split() == ["4", "of", "4", "never", "line", "30", "b()"]
+    assert len(out) == 3 and coverage.rhino_class("regexp.NativeRegExp") == "org.mozilla.javascript.regexp.NativeRegExp"
+
+
+def test_a_harness_runs_checkpoint_gives_per_method_counters(cov_client, tmp_path):
+    cov_client.run("var a = [3, 1, 2].sort(); a.length;")
+    exec_file = tmp_path / "coverage.exec"
+    cov_client.coverage_save(str(exec_file))
+    methods = coverage.method_coverage(exec_file, ["NativeArray", "ScriptRuntime"])
+    assert {m["class"].split("$")[0] for m in methods} == {"org.mozilla.javascript.NativeArray", "org.mozilla.javascript.ScriptRuntime"}
+    assert any(m["entered"] for m in methods) and any(not m["entered"] and m["missed"] for m in methods)
+    assert coverage.format_methods(methods, ["NativeArray"], min_missed=1).startswith("NativeArray: ")

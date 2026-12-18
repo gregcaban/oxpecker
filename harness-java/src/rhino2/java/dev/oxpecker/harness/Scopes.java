@@ -48,9 +48,10 @@ final class Scopes {
         return cx.executeScriptWithContinuations(script, (VarScope) scope);
     }
 
-    // NOTE: the three methods below are written from memory of the 2.0 API and were NOT compiled
-    // against master (no master jar was available when they were added); fix them first if
-    // `oxpecker build-harness master` fails here.
+    // The three methods below were first written from memory of the 2.0 API; they compile and run
+    // against master 4c3d79b. The master-only `this` under continuations (docs/findings-explained.md
+    // section 5.14) is not theirs nor executeWithContinuations's above: tools/ThisUnderContinuations.java
+    // shows it with Rhino's classes alone.
 
     /** Calls with an arbitrary JS value as {@code this} (2.0: any Object is accepted). */
     static Object callThis(Callable f, Context cx, Object scope, Object thisObj, Object[] args) {

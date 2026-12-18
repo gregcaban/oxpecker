@@ -431,14 +431,61 @@ def speed_weight(ms: int, mean_ms: float) -> float:
     return 1.0
 
 
-def parent_weights(entries: list[Entry], child_timeouts: Counter[int]) -> list[float]:
+class Rarity:
+    """Which corpus entries hold coverage few others hold, by Rhino class. An entry records the
+    probes that were new when it was found, per class; a class few entries found anything new in
+    (NativeDataView, three entries) is territory the corpus has barely entered, next to one a
+    thousand entries extended (Interpreter). `factor(entry)` is the energy for it, AFLFast's idea
+    in AFL's stepped style: 3 for an entry whose rarest class has at most an eighth of the
+    holders the median entry's rarest class has, 2 for a quarter, 1.5 for a half, else 1. An
+    entry without recorded probes (older corpora) counts as average.
+
+    The holders are counted as entries arrive; the median, which moves slowly, is refreshed every
+    `REFRESH` entries, so a corpus of thousands is not walked again for every entry added."""
+
+    REFRESH = 64
+
+    def __init__(self) -> None:
+        self.holders: Counter[str] = Counter()
+        self.seen = 0
+        self.median = 0.0
+        self._at = -1
+
+    def sync(self, entries: list[Entry]) -> None:
+        for e in entries[self.seen:]:
+            self.holders.update(e.probes.keys())
+        self.seen = len(entries)
+        if self._at < 0 or self.seen - self._at >= self.REFRESH:
+            rarest = sorted(r for r in (self.rarest(e) for e in entries) if r)
+            self.median = float(rarest[len(rarest) // 2]) if rarest else 0.0
+            self._at = self.seen
+
+    def rarest(self, e: Entry) -> int:
+        """How many entries hold something in the class of `e`'s that fewest entries do (0: none recorded)."""
+        return min((self.holders[c] for c in e.probes), default=0)
+
+    def factor(self, e: Entry) -> float:
+        r = self.rarest(e)
+        if not r or self.median <= 0:
+            return 1.0
+        for share, w in ((0.125, 3.0), (0.25, 2.0), (0.5, 1.5)):
+            if r <= self.median * share:
+                return w
+        return 1.0
+
+
+def parent_weights(entries: list[Entry], child_timeouts: Counter[int], rarity: Rarity | None = None) -> list[float]:
     """How likely each entry is to be extended: its speed factor, halved for every child of it
-    that timed out this run (to 1/64). On the fresh three-hour campaign of 2026-11-02 the 7 % of
-    entries that ran past the watchdog themselves had 84 % of their children time out, 97 % of
-    the time spent on children (scripts/entry_speed.py)."""
+    that timed out this run (to 1/64), times its rarity factor when `rarity` is given. On the
+    fresh three-hour campaign of 2026-11-02 the 7 % of entries that ran past the watchdog
+    themselves had 84 % of their children time out, 97 % of the time spent on children
+    (scripts/entry_speed.py)."""
     timed = [e.ms for e in entries if e.ms > 0]
     mean = sum(timed) / len(timed) if timed else 0.0
-    return [speed_weight(e.ms, mean) * 0.5 ** min(child_timeouts[e.id], 6) for e in entries]
+    if rarity is not None:
+        rarity.sync(entries)
+    return [speed_weight(e.ms, mean) * 0.5 ** min(child_timeouts[e.id], 6) * (rarity.factor(e) if rarity is not None else 1.0)
+            for e in entries]
 
 
 def union(into: ProbeSet, more: ProbeSet) -> None:
@@ -627,7 +674,7 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
          runner: Runner | None = None, client=None, quiet: bool = False,
          max_depth: int = MAX_DEPTH, verdict: Callable[[Any], Verdict] = compare_run,
          judge_findings: bool = False, pipeline: bool = True, generators: int = 0,
-         wall_ms: int = WALL_MS, shrink_process: bool = False) -> dict[str, Any]:
+         wall_ms: int = WALL_MS, shrink_process: bool = False, rare_energy: bool = True) -> dict[str, Any]:
     """Run the loop. `runner` (or a `HarnessClient` in `client`) runs programs; without either a
     coverage-enabled client is started. `steps` is the mutation steps per round (a fresh lineage
     or one extension), `max_depth` the safety cap on a lineage's depth over all rounds (G49).
@@ -678,6 +725,7 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
     pickled: OrderedDict[int, bytes] = OrderedDict()   # with generators: entry id -> its lineage, pickled where it was drawn
     child_timeouts: Counter[int] = Counter()   # entry id -> its children that timed out this run
     weights: list[float] | None = None         # parent_weights, recomputed when either changes
+    rarity = Rarity() if rare_energy else None  # more energy for entries holding coverage few others hold
     attempted: Counter[str] = Counter()      # mutation steps tried this run, per mutator (G51)
     rejected: Counter[str] = Counter()       # of those, the ones whose child did not verify
     productive: Counter[str] = Counter()     # steps of the entries added to the corpus this run
@@ -732,7 +780,7 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
         drawn = None
         if corpus.entries and rng.random() > p_new:
             if weights is None:
-                weights = parent_weights(corpus.entries, child_timeouts)
+                weights = parent_weights(corpus.entries, child_timeouts, rarity)
             parent = rng.choices(corpus.entries, weights)[0]
             parent_choices = decode(parent.choices)
             parent_lineage = lineages.get(parent, options, steps, corpus.by_id) if parent_choices else None
@@ -870,7 +918,7 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
                     parent = None
                     if corpus.entries and rng.random() > p_new:
                         if weights is None:
-                            weights = parent_weights(corpus.entries, child_timeouts)
+                            weights = parent_weights(corpus.entries, child_timeouts, rarity)
                         parent = rng.choices(corpus.entries, weights)[0]
                     asked.append((parent, drawers.submit(generate, parent.id if parent else None, rng.getrandbits(64),
                                                          pickled.get(parent.id) if parent else None)))

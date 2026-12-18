@@ -351,6 +351,19 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         if rows and summary.get("coveredProbes") and rows[-1]["covered"] > summary["coveredProbes"]:
             print("fuzz.log's progress lines predate 2026-11 (probes counted per template bucket): no curve", file=sys.stderr)
             rows = []
+    if args.methods:
+        exec_file = corpus / "coverage.exec"
+        if not exec_file.exists():
+            print(f"no {exec_file}: per-method coverage needs the run's JaCoCo checkpoint", file=sys.stderr)
+            return 1
+        from . import targets
+        # the run's own target, else this process's (OXPECKER_RHINO): JaCoCo matches classes by their bytes,
+        # and against another Rhino's jar every method reads as never run
+        target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else targets.current()
+        classes = [c for c in args.methods.split(",") if c]
+        print(coverage.format_methods(coverage.method_coverage(exec_file, classes, target), classes,
+                                      min_missed=args.methods_min, limit=args.methods_limit))
+        return 0
     finished = summary.get("coverage")
     if finished and not approximate and rows and rows[-1].get("time", 0) <= last.stat().st_mtime + 1:
         cov = finished                                   # the run is over: its own report
@@ -364,6 +377,8 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else None
         with HarnessClient(quiet=True, coverage=True, target=target) as client:
             client.coverage_load(str(exec_file))
+            for other in sorted(corpus.glob("coverage.exec.*")):   # a run that died before merging its mode JVMs' stores
+                client.coverage_load(str(other))
             cov = {**coverage.jar_coverage(client.coverage_report()), "curve": cov.get("curve")}
         print(f"(analysed {exec_file} on Rhino {target or 'default'})", file=sys.stderr)
     if not rows and not cov.get("lines", [0, 0])[1]:
@@ -602,6 +617,8 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
         print("--judge: engine262 is not installed (npm install --prefix judge)", file=sys.stderr)
         return 2
     options = _gen_options(args)
+    if args.class_compiler > 0:
+        os.environ["OXPECKER_CLASS_COMPILER"] = str(args.class_compiler)     # read by the harness JVMs started below
     mode_jvms = args.workers > 1 if args.mode_jvms is None else args.mode_jvms
     if mode_jvms:
         from .harness.client import ModeClients
@@ -628,7 +645,8 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
                        language_version=args.language_version, client=client, quiet=args.quiet,
                        max_depth=args.max_lineage_depth, verdict=verdict, judge_findings=judge_findings,
                        pipeline=args.pipeline, generators=args.workers if args.workers > 1 else 0, wall_ms=args.wall_ms,
-                       shrink_process=args.workers > 1 if args.shrink_process is None else args.shrink_process)
+                       shrink_process=args.workers > 1 if args.shrink_process is None else args.shrink_process,
+                       rare_energy=args.rare_energy)
     # CPU spent, now that the JVMs and the generator processes have exited and been waited for:
     # this process (picking, comparing; drawing too without --workers) and its children
     t = os.times()
@@ -731,6 +749,12 @@ def main(argv: list[str] | None = None) -> int:
                          "judges and keeps the corpus (drawing is the slow, single-threaded half of the loop)")
     fz.add_argument("--wall-ms", type=int, default=1500,
                     help="a mode's time limit; past it the run counts as timed out (default 1500; oxpecker run and diff use 5000)")
+    fz.add_argument("--class-compiler", type=int, default=0, metavar="N",
+                    help="compile one compiled-mode program in N through ClassCompiler and class files, chosen by the "
+                         "hash of its source (sets OXPECKER_CLASS_COMPILER for the harness JVMs; 0: none)")
+    fz.add_argument("--rare-energy", action=argparse.BooleanOptionalAction, default=True,
+                    help="extend more often the corpus entries that found coverage in Rhino classes few entries found any in "
+                         "(fuzz.Rarity); on by default")
     fz.add_argument("--shrink-process", action=argparse.BooleanOptionalAction, default=None,
                     help="shrink and record new findings in a process of their own, with its own JVM, while the loop "
                          "goes on (default: with --workers)")
@@ -804,6 +828,11 @@ def main(argv: list[str] | None = None) -> int:
     cv.add_argument("--missed", type=int, default=15, help="classes with the most lines never run to list")
     cv.add_argument("--no-analyse", dest="analyse", action="store_false",
                     help="do not start a harness to analyse coverage.exec when the run recorded no line/branch counts")
+    cv.add_argument("--methods", metavar="CLASS[,CLASS...]",
+                    help="instead of the summary: these classes' methods by lines never run (names as --missed prints "
+                         "them: ScriptRuntime, regexp.NativeRegExp); analysed from coverage.exec by harness-java/tools/MethodCoverage.java")
+    cv.add_argument("--methods-min", type=int, default=3, help="with --methods: hide methods with fewer lines missed")
+    cv.add_argument("--methods-limit", type=int, default=0, help="with --methods: at most N methods per class (0: all)")
     cv.set_defaults(fn=cmd_coverage)
 
     jd = sub.add_parser("judge", help="which side of a finding agrees with the spec: Rhino vs engine262")

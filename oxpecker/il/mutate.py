@@ -174,6 +174,17 @@ def operation_mutation(draw, program, an: Analysis, step: int = 1) -> Program:
         new_op = replace(op, value=v) if v is not None else None
     elif isinstance(op, O.LoadBoolean):
         new_op = replace(op, value=not op.value)
+    elif isinstance(op, O.LoadRegExp) and op.tree is not None:
+        from . import regexp
+        from .environment import REGEXP_FEATURES
+        if draw(maybe(0.7)):
+            tree = draw(regexp.mutated(op.tree, REGEXP_FEATURES))
+            if tree == op.tree:
+                return None
+            new_op = replace(op, pattern=regexp.render(tree), flags=regexp.flags_for(tree, op.flags, REGEXP_FEATURES), tree=tree)
+        else:
+            flags = _other(draw, [regexp.flags_for(op.tree, f, REGEXP_FEATURES) for f in REGEXP_FLAG_SETS], op.flags)
+            new_op = replace(op, flags=flags) if flags is not None else None
     elif isinstance(op, O.LoadRegExp):
         if draw(maybe(0.5)):
             pattern, incompatible = pick(draw, [p for p in REGEXP_PATTERNS if p[0] != op.pattern])
@@ -182,7 +193,7 @@ def operation_mutation(draw, program, an: Analysis, step: int = 1) -> Program:
             incompatible = next((inc for p, inc in REGEXP_PATTERNS if p == op.pattern), O.RegExpFlag.NONE)
             flags = _other(draw, [f & ~incompatible for f in REGEXP_FLAG_SETS], op.flags)
             new_op = replace(op, flags=flags) if flags is not None else None
-    elif isinstance(op, O.CreateTemplateString) and op.parts:
+    elif isinstance(op, (O.CreateTemplateString, O.CallTaggedTemplate)) and op.parts:
         k = draw(st.integers(0, len(op.parts) - 1))
         part = _other(draw, INTERESTING_STRINGS, op.parts[k])
         parts = list(op.parts)

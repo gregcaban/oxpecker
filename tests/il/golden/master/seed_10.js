@@ -1,33 +1,32 @@
 // [array]
-var arr0 = [];
+const arr0 = [];
 // [string]
-const s1 = "􋉒򹞜µ¹z";
-// [integer]
-let n2 = 0x6708;
-__probe("step", n2, s1, arr0);
-// [string]
-const s3 = "Ó򚰣";
-__probe("step", s3, n2, s1, arr0);
-// [for_in_loop]
-for (let i4 in arr0) {
-    const n6 = 1000.0;
-    -n6;
-    arr0[0] = s1;
+let s1 = "􋉒򹞜µ¹z";
+__probe("step", s1, arr0);
+// [array]
+var arr3 = [];
+__probe("step", arr3, s1, arr0);
+// [typed_array]
+const f4 = Int8Array;
+var o6 = new f4(32);
+__probe("step", o6, f4, arr3, s1, arr0);
+function f7(p8, p9, p10) {
+    var o11 = /[\u0041-\u005A]/gi;
+    let v12 = o11[0];
+    var b13 = o6 != arr3;
+    var o14 = b13 ? o6 : arr3;
+    let o15 = Math;
+    let n17 = 1000000000.0;
+    const n18 = +v12;
+    -255;
+    const n20 = 0;
+    var n21 = n20;
+    return n20;
 }
-__probe("step", s3, n2, s1, arr0);
-function f8(p9) {
-    let arr10 = [arr0, n2];
-    p9 = n2;
-    p9 = n2;
-    var n12 = 0;
-    var n13 = n12;
-    return p9;
-}
-for (let i14 = 0; i14 < 10; i14++) {
-    if (i14 == 5) {
-        delete arr0.m;
-        arr0[arr0];
+for (let i22 = 0; i22 < 10; i22++) {
+    const n24 = 4;
+    if (i22 == n24) {
     }
-    f8(n2);
+    const n27 = f7(32, arr3, f4);
 }
-__probe("end", f8, s3, n2, s1, arr0);
+__probe("end", f7, o6, f4, arr3, s1, arr0);

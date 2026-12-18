@@ -10,11 +10,11 @@ from __future__ import annotations
 from hypothesis import strategies as st
 
 from ..builder import Builder
-from ..environment import methods_of
+from ..environment import methods_of, receiver_group
 from ..ops import Context, Declare, LoadBuiltin, Parameters
 from ..program import Var
-from ..strategies import arguments_for, generator, maybe, nested, pick, syntax_ok, variable
-from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING, Type
+from ..strategies import arguments_for, generator, maybe, method_arguments, nested, pick, syntax_ok, variable
+from ..types import ANY, ARRAY, BIGINT, BOOLEAN, FUNCTION, NUMBER, OBJECT, STRING, SYMBOL, Type
 
 
 @st.composite
@@ -99,20 +99,24 @@ def function_call(draw, b: Builder, f: Var) -> Var | None:
     return b.call_function(f, draw(arguments_for(b, f)), optional=draw(maybe(0.05)))
 
 
-def defining_builtin(b: Builder, v: Var):
-    """The `Builtin` behind `v` when it is a builtin, possibly through `let f = WeakMap`-style
-    declarations; None otherwise."""
+def defining_op(b: Builder, v: Var):
+    """The operation that made the value of `v`, looking through `let f = WeakMap`-style
+    declarations; None when it is not known."""
     seen = 0
     while v in b.defs and seen < 8:
         op = b.code[b.defs[v]].op
-        if isinstance(op, LoadBuiltin):
-            return op.builtin
         if isinstance(op, Declare):
             v = b.code[b.defs[v]].input(0)
             seen += 1
             continue
-        return None
+        return op
     return None
+
+
+def defining_builtin(b: Builder, v: Var):
+    """The `Builtin` behind `v` when it is a builtin (possibly through declarations); None otherwise."""
+    op = defining_op(b, v)
+    return op.builtin if isinstance(op, LoadBuiltin) else None
 
 
 def not_callable(b: Builder, f: Var) -> bool:
@@ -136,24 +140,23 @@ def constructor_call(draw, b: Builder, c: Var) -> Var | None:
 @st.composite
 def method_call(draw, b: Builder, obj: Var) -> Var | None:
     """Call a method the receiver's type is known to have, with arguments drawn for its parameters."""
-    methods = methods_of(b.type_of(obj).group)
+    methods = methods_of(receiver_group(b.type_of(obj)))
     if not methods:
         return None
     m = pick(draw, methods)
-    args = [draw(variable(b, t)) for t in m.params] if m.params else draw(st.lists(variable(b), max_size=m.arity))
-    return b.call_method(obj, m, args, receiver_optional=draw(maybe(0.05)))
+    return b.call_method(obj, m, draw(method_arguments(b, m)), receiver_optional=draw(maybe(0.05)))
 
 
 @generator("computed_method_call", family="calls", weight=10, inputs=(OBJECT,), source="CodeGenerators.swift:2305")
 @st.composite
 def computed_method_call(draw, b: Builder, obj: Var) -> Var | None:
     """`obj[name](args)` for a method name of the receiver's type."""
-    methods = methods_of(b.type_of(obj).group)
+    methods = methods_of(receiver_group(b.type_of(obj)))
     if not methods:
         return None
     m = pick(draw, methods)
     key = b.load_string(m.name)
-    return b.call_computed_method(obj, key, draw(st.lists(variable(b), max_size=m.arity)))
+    return b.call_computed_method(obj, key, draw(method_arguments(b, m)))
 
 
 @generator("return", family="calls", weight=3, inputs=(ANY,), context=Context.SUBROUTINE, source="CodeGenerators.swift:2429")
@@ -229,11 +232,31 @@ def unbound_function_call(draw, b: Builder, f: Var) -> Var:
 @st.composite
 def api_method_call(draw, b: Builder, obj: Var) -> Var | None:
     """Call a probed method of a builtin receiver with arguments of its declared types, or any values."""
-    methods = methods_of(b.type_of(obj).group)
+    methods = methods_of(receiver_group(b.type_of(obj)))
     if not methods:
         return None
     m = pick(draw, methods)
-    args = [draw(variable(b, t)) for t in m.params] or draw(st.lists(variable(b), max_size=min(m.arity, 3)))
+    return b.call_method(obj, m, draw(method_arguments(b, m)))
+
+
+# The receivers `primitive_method_call` draws, by weight: strings have by far the most methods.
+PRIMITIVE_RECEIVERS: tuple[Type, ...] = (STRING,) * 6 + (NUMBER,) * 2 + (BIGINT, BOOLEAN, SYMBOL)
+
+
+@generator("primitive_method_call", family="calls", weight=25)
+@st.composite
+def primitive_method_call(draw, b: Builder) -> Var | None:
+    """Call a method on a string, a number, a bigint, a boolean or a symbol: `s.padEnd(n, t)`,
+    `n.toFixed(2)`. The other method-call generators ask for an object receiver, so a primitive
+    was a receiver in 5 calls of 1,372 sampled programs (the campaign of 2026-11-17)."""
+    obj = draw(variable(b, draw(st.sampled_from(PRIMITIVE_RECEIVERS))))
+    methods = methods_of(receiver_group(b.type_of(obj)))
+    if not methods:
+        return None
+    m = pick(draw, methods)
+    args = draw(method_arguments(b, m))
+    if draw(maybe(0.1)):
+        return b.call_computed_method(obj, b.load_string(m.name), args)
     return b.call_method(obj, m, args)
 
 

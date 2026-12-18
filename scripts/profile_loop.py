@@ -160,6 +160,8 @@ def cmd_loop(args) -> None:
     hc.Outcome.from_json = classmethod(t.wrap("harness: Outcome.from_json", hc.Outcome.from_json.__func__))
 
     from oxpecker.related import known_index
+    if args.class_compiler > 0:
+        os.environ["OXPECKER_CLASS_COMPILER"] = str(args.class_compiler)     # read by the harness JVMs started below
     own = hc.ModeClients(quiet=True, coverage=True) if args.mode_jvms else hc.HarnessClient(quiet=True, coverage=True)
     with own as client:
         assert client.info().get("coverage"), "coverage agent not attached"
@@ -191,7 +193,8 @@ def cmd_loop(args) -> None:
         summary = fz.fuzz(corpus_dir=corpus, options=GenOptions(), seconds=args.seconds, seed=args.seed,
                           known=index.signatures, related_index=index, findings_dir=out / "findings",
                           client=client, runner=runner, quiet=True, verdict=verdict, judge_findings=judge.available(),
-                          pipeline=not args.no_pipeline, generators=args.workers, shrink_process=args.shrink_process)
+                          pipeline=not args.no_pipeline, generators=args.workers, shrink_process=args.shrink_process,
+                          rare_energy=not args.no_rare_energy)
         wall = time.perf_counter() - started
     rows = [(k, v, t.calls[k]) for k, v in t.total.items()]
     accounted = sum(v for _, v, _ in rows)
@@ -476,6 +479,9 @@ def main() -> None:
     lp.add_argument("--workers", type=int, default=0, help="generator processes (oxpecker fuzz --workers)")
     lp.add_argument("--mode-jvms", action="store_true", help="one JVM per mode (oxpecker fuzz --mode-jvms)")
     lp.add_argument("--shrink-process", action="store_true", help="shrink findings in their own process (oxpecker fuzz --shrink-process)")
+    lp.add_argument("--no-rare-energy", action="store_true", help="parents weighted by speed alone (oxpecker fuzz --no-rare-energy)")
+    lp.add_argument("--class-compiler", type=int, default=0, metavar="N",
+                    help="one compiled-mode program in N through ClassCompiler (oxpecker fuzz --class-compiler)")
     lp.set_defaults(fn=cmd_loop)
     g = sub.add_parser("gen")
     g.add_argument("out")

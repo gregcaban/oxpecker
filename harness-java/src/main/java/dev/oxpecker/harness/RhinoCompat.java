@@ -1,5 +1,6 @@
 package dev.oxpecker.harness;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Script;
@@ -39,11 +40,21 @@ final class RhinoCompat {
         }
     }
 
-    /** Runs queued Promise jobs; a no-op on Rhino versions without an explicit microtask queue. */
+    /**
+     * Runs queued Promise jobs; a no-op on Rhino versions without an explicit microtask queue.
+     * The jobs run script code, so whatever they throw (the budget's timeout, a script's own
+     * exception, a stack overflow) leaves as itself and not inside the reflective call's
+     * InvocationTargetException: the caller classifies it as it does for the script's body.
+     */
     static void drainMicrotasks(Context cx) {
         if (PROCESS_MICROTASKS == null) return;
         try {
             PROCESS_MICROTASKS.invoke(cx);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException r) throw r;
+            if (cause instanceof Error err) throw err;
+            throw new IllegalStateException(cause != null ? cause : e);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

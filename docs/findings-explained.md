@@ -47,7 +47,7 @@ difference). §5.7 has the example.
 
 ## 2. The map
 
-Fifty entries (48 reproducers, two of them symptoms of one cause, plus the two seeds,
+Sixty-one entries (59 reproducers, two of them symptoms of one cause, plus the two seeds,
 the continuation difference and the soft record), grouped by the part of Rhino that is wrong.
 "Right" names the mode that follows the spec; "both wrong" means neither does.
 
@@ -56,16 +56,19 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 3. Compiled mode's integer typing | direct recursive call, `++`/`--` int32 wrap, `-0` lost (two forms), BigInt in a number-typed local (two forms), boxed `Double` identity, Java `Integer` vs `Double` | interpreted (Java types: neither, by design) |
 | 4. Compiled mode and object shape | Proxy `has` before `get`, arrow `prototype`, generator-method `prototype` | interpreted (generator method: both wrong) |
 | 5.1 Interpreter and `super` references | computed `super[k]` update, `super.x++` on a string, `super.p ||=` write-back, `super.p /=` receiver, GetSuperBase ordering (seed) | compiled |
-| 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
+| 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, `apply` with an array from a local into a rest parameter (crash), re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
 | 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of` | interpreted |
-| 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed) | interpreted |
-| 5.5 Java exceptions escaping both modes | 17 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
+| 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed), the block scope lost at a `yield` after a try/catch | interpreted |
+| 5.5 Java exceptions escaping both modes | 18 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
 | 5.6 Expected differences | continuations | by design |
 | 5.7 Soft | Symbol comparison message | neither |
-| 5.8 Compiled `super` in a block with `let`/`const`, a `with` block or a `for (let ...)` body | `ClassCastException` at the super reference (two reproducers) | interpreted |
+| 5.8 Compiled `super` in a block with `let`/`const`, a `with` block, a `for (let ...)` body or a `catch` clause | `ClassCastException` at the super reference (three reproducers) | interpreted |
 | 5.9 Compiled `with` over a Java object | `ClassCastException` at the first name read in the block | interpreted |
 | 5.10 Compiled rest parameter of a direct-call target | `rest` is the first extra argument, not an array | interpreted |
 | 5.11 Labelled `for` with a loop in a function in its head | `continue L`: compiled "unlocated label", interpreted skips the update | both wrong |
+| 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
+| 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator`; through a `yield*`, an `InternalError` no `catch` sees | compiled |
+| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype | compiled; interpreted; neither; neither |
 
 ## 3. Compiled mode's integer typing
 
@@ -348,6 +351,24 @@ objects but hands a rest parameter `null` for the first slot and the array-like 
 later slots. Upstream fixed three sibling bugs in the same code after the CallFrame refactor
 (#2006, #2016, #2035); this instance is new.
 
+**`apply` with an array from a local into a rest parameter.**
+`interpreted-apply-local-array-into-rest-parameter-aioobe.js`:
+
+```js
+var d = 0;
+var f = function (a, b, c, ...r) {
+    let arr = [a, r, 1, r];
+    if (d++ < 1) f.apply(null, arr);   // interpreted: ArrayIndexOutOfBoundsException
+};                                     //   Index 9 out of bounds for length 9
+f(1, 2, 3, 4, 5);                      //   at CallFrame.initializeArgs
+```
+
+Compiled code makes the inner call. With the literal written in the call
+(`f.apply(null, [a, r, 1, r])`) the interpreter is right as well: it is the array read from a
+local that goes wrong, in the same args-array code as the case above. On 1.9.2 and on master
+`4c3d79b`. Found by the campaign of 2026-12-08 as a runaway recursion that compiled code ended
+with a stack overflow; one call is enough.
+
 **Re-entering a running generator.** `t262-generator-resume-from-executing-crash.js`:
 
 ```js
@@ -411,9 +432,54 @@ escape. A plain (non-generator) function behaves. Rhino's own expectation file t
 `tests/seeds/test262-completion-values-fn-finally-abrupt.js`), which is the same
 `finally`-completion machinery, so these two are worth probing together.
 
+**The block scope lost at a `yield` after a try/catch.**
+`compiled-generator-scope-lost-at-yield-after-try-catch.js`, on 1.9.2 and on master 4c3d79b:
+
+```js
+function* g(p) {
+  {
+    let o = 1;
+    try { p; } catch (e) { }
+    yield 5;
+    typeof o;      // compiled, master: "undefined"
+  }
+  typeof p;        // compiled, master: "undefined"; 1.9.2 crashes on leaving the block
+}
+```
+
+A compiled generator that yields inside a block scope (a block declaring `let`, a `with`)
+after a try/catch statement resumes in the function's own scope, and leaving the block then
+drops one scope too many. On 1.9.2 that is `ClassCastException: NativeCall cannot be cast to
+NativeWith`, which the script cannot catch. On master, where the chain is not cast, it is
+silent: the block's `let` is not defined after the yield, the generator's own parameters and
+variables are not defined after the block (a read is a `ReferenceError`, an assignment to the
+`let` creates a global), and two blocks deep with two try/catch statements it is a
+`NullPointerException` (the scope is null). The interpreter and engine262 keep the scopes.
+
+The cause, read in master's `BodyCodegen` and `IRFactory`: the scope lives in a JVM local
+that a generator's prologue sets to the activation on every resumption, and
+`generateSaveLocals` saves it across a yield only while the code generator's reference count
+for that local is not zero. The count goes up for each scope entered (`ENTER_SCOPE`,
+`ENTERWITH`, `CATCH_SCOPE`) and down for each `LEAVE_SCOPE` the code generator visits.
+`IRFactory` emits one `CATCH_SCOPE` and two `LEAVE_SCOPE` for a catch clause, one on the way
+out of the catch body and one for a catch condition that does not hold; at run time one of
+them executes, but the count is kept while generating and takes both. So every try/catch
+lowers the count by one for the rest of the function, and one scope deep it reaches zero.
+The count predicts every variant tried: two scopes deep with one try/catch agrees and with
+two fails; a try/catch at function level before the block is enough, with none in the
+block; try/finally without a catch, a `yield` inside the `try`, and a `yield` before the
+try/catch all agree, and so does an empty `try` (why was not looked at). On 1.9.2 a block that
+declares only `const` agrees, since it makes no scope object there, which is why the
+campaign's program (a `const` in the block) differed on master only.
+
+The campaign of 2026-12-08 found it as a 35-line program whose `finally` read the
+generator's parameter after an inner generator had been created and run, and the first
+write-up called it master-only and tied it to the inner generator. Neither holds: the inner
+generator only happened to sit beside the `const` and the try/catch.
+
 ### 5.5 Java exceptions escaping both modes
 
-Seventeen reproducers where the bug is in a builtin, the parser or the front end shared by both
+Eighteen reproducers where the bug is in a builtin, the parser or the front end shared by both
 modes, and a raw Java exception comes out of the engine past any JS `try/catch`. They are not
 mode divergences; the harness classes a crash as `hard` so they surface anyway. Grouped by what
 should have happened instead.
@@ -441,12 +507,16 @@ The first entry of `tests/findings/hard.jsonl`, `Array.indexOf()` crashing in
 | `t262-bigint-asintn-large-bits-crash.js` | `BigInt.asIntN(4294967295, 1n)` | `ArithmeticException: BigInteger would overflow` |
 | `string-doubling-overflow-negative-array-size.js` | `s += s` until length is exactly 2^31 | `NegativeArraySizeException` |
 | `typedarray-from-array-length-2-31-illegalstate-both-modes.js` | `a[2147483647] = 0; new Uint8ClampedArray(a)` | `IllegalStateException: list.length (2147483648) exceeds Integer.MAX_VALUE` |
+| `string-padstart-length-2-53-crashes-both-modes.js` | `"m".padStart(2**53)` | `StringIndexOutOfBoundsException: String index out of range: -2` |
 
 The last row is the array form of the first: 1.9.2 throws the RangeError for the array-like
 `{length: 2**53}` but not for a real array of length 2^31; master `4c3d79b` runs past the time
 limit on it instead. `new Int8Array(2147483646)` is a third shape of the missing size check
 (`OutOfMemoryError: Requested array size exceeds VM limit`, after which the harness restarts
-its JVM); it has no regression file because the error depends on the JVM's limits.
+its JVM); it has no regression file because the error depends on the JVM's limits. `padStart`
+converts its target length to an int that wraps negative (`padStart(3221225471)` fails at index
+-1073741826); a small length works. On 1.9.2 and on master `4c3d79b`, found by the first
+campaign in which a string was a method's receiver (2026-12-04).
 
 **Should be an Invalid Date** (range check missing):
 
@@ -509,6 +579,11 @@ Note that this reduction is a `hard` verdict, not `soft`, because the message wa
 a string value. A program that reports its own error messages turns every soft message
 difference into a hard one; worth remembering when reading a campaign's hard list.
 
+A second one, in every December campaign: `[1].forEach(12)` throws `TypeError: 12.0 is not a
+function, it is number.` interpreted and `12 is not a function, it is number.` compiled, on
+1.9.2 and on master. The interpreter's literal is a Java `Double` (§3.6) and the message is
+built from its Java text. No reproducer file.
+
 ### 5.8 Compiled `super` inside a block that declares `let` or `const`
 
 `compiled-super-in-block-with-lexical-declaration-classcast.js`
@@ -541,6 +616,18 @@ No lexical declaration in a block is needed: any construct that puts a scope obj
 of the method's activation does it, and on 1.9.2 a super *write* is enough here, where the
 block form needs a read. Master `4c3d79b` crashes the same way (`WithScope cannot be cast to
 NativeCall`). The fuzzer's form was `super.get %= n` in a destructuring for-let loop.
+
+**Third form: a `catch` clause.**
+`compiled-super-in-catch-clause-classcast.js` (27-minute campaign of 2026-12-04):
+
+```js
+var o = { m() { try { throw 1; } catch (e) { return typeof super.toString; } } };
+o.m();   // interpreted "function", compiled ClassCastException
+```
+
+The catch clause's scope is one more scope object in front of the activation: `NativeWith
+cannot be cast to NativeCall` on 1.9.2, `CatchScope cannot be cast to NativeCall` on master
+`4c3d79b`. A read is enough. The fuzzer's form was `super[e] = 10n` in the `catch`.
 
 ### 5.9 Compiled `with` over a Java object
 
@@ -608,6 +695,141 @@ label. Found by `oxpecker fuzz` on 1.9.2 (seeded three-hour campaign, 2026-11-01
 destructuring `for (let [a, b] = (() => { ... for (let i ...) {} })(); ...)` with `continue
 L85`); the loop's shrinker left 24 lines, reduced by hand. Not checked on master `b95f75d`.
 
+### 5.12 Interpreted object spread of a number
+
+`interpreted-object-spread-of-number-copies-java-members.js`
+
+```js
+var o = { ...127 };
+Object.keys(o);   // interpreted: ["getClass", "wait", "readResolve", "hashCode", "notifyAll",
+                  //               "equals", "toString", "class", "notify"]
+                  // compiled:    []
+```
+
+In the interpreter a number spread into an object literal reaches the copy as a
+`java.lang.Integer` and is wrapped as a Java object, whose members are then copied as own
+properties. Compiled code gives an object without properties, which is what the spec gives (a
+number has no own enumerable properties) and what engine262 gives. A string spreads correctly
+in both modes (`{0: "a", 1: "b"}`), a boolean gives `{}` in both, and `Object.assign({}, 127)`
+gives `{}` in both: it is the spread in an interpreted literal alone. On 1.9.2 and on master
+`4c3d79b`. Found by `oxpecker fuzz` on master (2026-12-07), the first campaign with a
+generator of object literals with a spread; the loop shrank it to `var o6 = { ...2147483646 };`
+and a probe.
+
+### 5.13 Interpreted `return()` into a `finally` that yields
+
+`interpreted-generator-return-yield-in-finally-throws.js`
+
+```js
+function* g(p) {
+    try { yield p; } finally { yield p; }
+}
+var o = g(1);
+o.next();
+o.return();   // interpreted: TypeError: Yield from closing generator
+              // compiled:    { value: 1, done: false }
+```
+
+`return()` on a generator suspended inside a `try` runs the `finally`, and a `yield` there
+suspends the generator again: the call answers with the yielded value and `done: false`, which
+is what compiled code does. The interpreter throws, keeping the rule of the `close()` of
+JavaScript 1.7 generators, where a closing generator may not yield. The same happens when a
+`catch` yields first and the `finally` after it. On 1.9.2 and on master `4c3d79b`. Found by
+`oxpecker fuzz` on master (2026-12-08), `generator_protocol` being the first generator to
+drive a generator object with `return` and `throw` by hand; three of the campaign's signatures
+were this.
+
+**Second form: suspended in a `yield*`.**
+`interpreted-generator-return-in-yield-star-finally-yields-internalerror.js`:
+
+```js
+function* g() {
+    try { yield* [1, 2]; } finally { yield 3; }
+}
+var it = g();
+it.next();
+try { it.return(7); } catch (e) { }
+// interpreted: InternalError: Invalid JavaScript value of type org.mozilla.javascript.EcmaError
+// compiled:    { value: 3, done: false }
+```
+
+With the generator suspended in a `yield*` (over a generator or an array) the same `return()`
+does not give a TypeError a script can catch: the Java `EcmaError` is handed on as if it were
+a JavaScript value, and the script ends with an `InternalError` that passes the `try`/`catch`
+around the call. With a `finally` that does not yield, or without the `try`, the modes agree.
+On 1.9.2 and on master `4c3d79b`; engine262 agrees with compiled code. Two signatures of the
+27-minute campaigns and one soft signature of the hour-long one were this.
+
+### 5.14 Master only
+
+Four findings of the December campaigns that 1.9.2 does not have (their files carry
+`oxpecker-expect[1.9.2]: equal`). A third first filed here, a compiled generator whose
+`finally` does not find the generator's parameter, is in 1.9.2 as well and is in §5.4.
+
+**Top-level `this` under continuations.**
+`master-interpreted-this-undefined-under-continuations.js`: in a script run through
+`Context.executeScriptWithContinuations(script, scope)` the top-level `this` is undefined
+where `Script.exec` gives the global object (`typeof this` is still `"object"`; `256 / this`
+is `Infinity`). The harness takes that entry point for interpreted code whenever the source
+names `__pause` or `Continuation`, so a string holding the name is enough; four signatures of
+the campaign were this. It is Rhino's behaviour and not the harness's:
+`harness-java/tools/ThisUnderContinuations.java` runs one interpreted script on a scope from
+`initSafeStandardObjects()` with Rhino's classes alone, and `tests/test_harness.py` runs the
+tool on both targets.
+
+| entry point | 1.9.2 | master 4c3d79b |
+|---|---|---|
+| `Context.evaluateString(scope, ...)` | global object | global object |
+| `Script.exec(cx, scope)` (deprecated) | global object | undefined |
+| `Context.executeScriptWithContinuations(script, scope)` | global object | undefined |
+
+On master a scope is a `VarScope` and no longer an object, and the global object is held
+beside it (`TopLevel.getGlobalThis()`); the entry points that take no `this` no longer have
+one to fall back on. The harness's plain path passes the global object to the three-argument
+`Script.exec`, which is why compiled code has it; `executeScriptWithContinuations` has no
+such parameter, so an embedder cannot give a script run that way its global object.
+
+**A typed array from the array iterator prototype.**
+`master-typed-array-from-array-iterator-prototype-npe-both-modes.js`:
+`new Int32Array(ArrayIterator)` (Rhino exposes the prototype as a global) is a
+`NullPointerException` in `NativeArrayIterator.isDone` in both modes, the prototype being
+iterable but an iterator over no array. The same confusion as the string iterator prototype
+of §5.5.
+
+**The Java map iterator prototype.**
+`master-java-map-iterator-prototype-npe-both-modes.js`: master also has a global
+`JavaMapIterator`, and iterating it (`[...JavaMapIterator]`, `new Map(JavaMapIterator)`,
+`JavaMapIterator.next()`) is a `NullPointerException` in both modes ("this.iterator" is
+null). A third prototype of the same confusion. On 1.9.2 the name is not defined.
+
+**Compiled strictness not restored after a throw.**
+`master-compiled-strictness-not-restored-after-throw.js`:
+
+```js
+function strictThrows() { "use strict"; throw 1; }
+try { strictThrows(); } catch (e) { }
+var o = Object.freeze({ a: 1 });
+o.a = 2;      // sloppy code: interpreted ignores the write, compiled throws TypeError
+```
+
+A compiled function that exits by an exception leaves the context's strictness as its own
+for the rest of the top-level call. After a strict function has thrown, sloppy code is strict
+wherever Rhino asks the context at run time and not the compiled code: a write to a frozen
+object or a read-only property throws, a function created afterwards has no `arity` (which is
+how the campaign saw it: 0 against `null` in a probed method). The other way round is the
+worse one: after a sloppy function has thrown into a strict caller, a write to a frozen
+object in strict code is silently ignored. The interpreter and engine262 give the sloppy
+write no error and the strict one a TypeError; on 1.9.2 both modes do.
+
+The cause, read in master's source: `BodyCodegen`'s prologue calls
+`ScriptRuntime.enterFunctionStrictness(cx, isStrict)`, which sets `Context.isStrictMode` and
+returns the caller's value, and the epilogue calls `exitFunctionStrictness` with it on the
+normal return only. The catch-all handler of a function with an activation calls
+`exitActivationFunction` and rethrows; a function with its variables in registers has no
+handler at all. The interpreter restores it in a `finally` (`InterpreterV2`) and in
+`exitFrame`. A strict function that catches its own exception, one that returns, a class
+method and a generator agree. One signature of the campaign of 2026-12-07.
+
 ## 6. Where the findings came from, and what is left unsorted
 
 | source | findings |
@@ -627,6 +849,8 @@ L85`); the loop's shrinker left 24 lines, reduced by hand. Not checked on master
 | `oxpecker fuzz` on 1.9.2, three-hour campaign, 2026-10-29 | 5.10, 5.5 Java array `__proto__` |
 | `oxpecker fuzz` on 1.9.2, seeded three-hour campaign, 2026-11-01 | 5.11 |
 | `oxpecker fuzz` on 1.9.2, hour-long campaign with generator processes, 2026-11-17 | 5.5 `Date`, typed array from a 2^31 array, Java string `__proto__`; 5.8 second form |
+| `oxpecker fuzz` on master, 27-minute campaigns with the new generators, 2026-12-04 and 07 | 5.5 `padStart`, 5.12; triaged later: 5.8 third form, 5.13 second form, 5.14 strictness and the Java map iterator prototype |
+| `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
 
 Everything still under `tests/findings/` maps to a family above:
 
@@ -795,3 +1019,172 @@ prototype shape is a new signature for one bug) and too coarse when only the sta
 (unrelated compiled-mode throws share one), so the first program per signature in `hard.jsonl`
 is what to read after a campaign; and a reproducer that prints a host object is a harness
 question before it is a Rhino one.
+
+### The generator campaigns of 2026-12-04 and 2026-12-07 (Rhino master)
+
+Three hours of the campaign of 2026-11-17 ended at 59.8 % of Rhino's lines with the coverage
+curve flat, because of what the generators wrote: a string was a method's receiver in 5 calls of
+1 372 sampled programs, 60 of the 513 probed methods had typed parameters, no program made a
+promise, a `DataView` or an `ArrayBuffer`, and a regexp literal reached a call that runs it in
+0.3 % of programs. `docs/design-generation-layer.md` §26 has what was added. Measured on
+master `4c3d79b`, each run 27 minutes from an empty corpus with seed 11, five generator
+processes, a JVM per mode and the shrink process (kept under `runs/gen-cov-*`, not checked in):
+
+| | main `43771ba` | builtin generators | and the runtime constructs, rare-probe energy | and one compiled program in four through class files |
+|---|---|---|---|---|
+| lines | 50.0 % (25 785 of 51 528) | 56.2 % | 58.0 % | 58.5 % |
+| branches | 43.3 % | 50.3 % | 52.0 % | 52.1 % |
+| runs | 62 947 (38.9 a second) | 52 284 (32.3) | 52 096 (32.2) | 49 009 (29.6) |
+| corpus entries | 1 622 | 2 043 | 2 235 | 2 087 |
+| `optimizer.ClassCompiler`, lines never run | 211 of 211 | 211 | 211 | 30 |
+
+One run each: the run-to-run spread was not measured, so differences of a point between
+neighbouring columns are indications. Master's total includes code the harness cannot reach
+(a second interpreter, source maps, CommonJS: several thousand lines never loaded). Lines never run, main against the last column (nested
+classes included):
+
+| class | main | all steps | of |
+|---|---|---|---|
+| `regexp.NativeRegExp` | 1 476 | 577 | 2 605 |
+| `NativeString` | 524 | 57 | 767 |
+| `NativePromise` | 506 | 85 | 527 |
+| `NativeDate` | 253 | 98 | 1 047 |
+| `typedarrays.NativeDataView` | 205 | 28 | 235 |
+| `regexp.UnicodeProperties` | 205 | 49 | 205 |
+| `optimizer.ClassCompiler` | 211 | 30 | 211 |
+| `optimizer.BodyCodegen` | 585 | 398 | 2 636 |
+| `NativeProxy` | 264 | 141 | 454 |
+| `NativeGlobal` | 157 | 47 | 365 |
+| `CodeGenerator` | 277 | 168 | 1 224 |
+| `ScriptRuntime` | 827 | 717 | 2 777 |
+| `Interpreter` | 673 | 585 | 2 249 |
+| `ScriptableObject` | 571 | 534 | 1 114 |
+
+**What Rhino got wrong**, each checked by hand on 1.9.2 and on master `4c3d79b`:
+
+- Two regressions: `padStart` with a length of 2^53 (§5.5) and the interpreted object spread
+  of a number (§5.12).
+- A regexp literal in a script compiled ahead of time fails. `ClassCompiler.compileToClassFiles`
+  is what `jsc` uses; run through Rhino's own hook (`OptRuntime.main`), such a script throws
+  `NullPointerException` ("this.re" is null) at its first regexp literal, because the generated
+  `_reInit` that fills the table of compiled regexps is called by `Codegen.defineClass` for a
+  script compiled in memory and by nothing for class files. `harness-java/tools/Jsc.java` shows
+  it with Rhino's classes alone and `tests/test_harness.py` runs it. The harness's class-file
+  path calls `_reInit` and `_qInit` itself; with that, 150 generated programs gave the same
+  compiled outcome through class files as through `compileString`.
+- The optional call of a computed member throws where it should be skipped: `o["g"]?.()` is a
+  `TypeError` ("Cannot find function g.") while `o.g?.()` is `undefined`, and `u?.["g"]()` on
+  an undefined `u` is a `TypeError` too. Both modes agree, so there is no regression file; the
+  generator that writes the form wraps it in a `try`.
+- Three regexps the specification allows are rejected as a `SyntaxError`, in both modes: a
+  named backreference to a group nested in another group (`((?<a>x))\k<a>`, "Invalid named
+  capture referenced"; before its group or inside it is accepted), the class `[\u0391-\u03C9]`
+  under the `i` flag ("invalid range in character class"; without `i` it compiles), and a
+  quantifier over a group that holds a lookaround (`(?:(?=a)b)*` under `u`, `(?:(?<=a)b)+`
+  under any flags: "Invalid quantifier"). `il.regexp.render` avoids all three, so they are
+  recorded here and nowhere else. On 1.9.2 the flags `u` and `i` cannot be combined.
+
+**Triaged since.** The three campaigns with the new generators reported 17, 21 and 20 new
+findings while they ran; their `hard.jsonl` and `soft.jsonl` hold more, 27, 31 and 30 hard
+signatures and 7, 7 and 5 soft ones, which are 48 different hard signatures and 9 soft ones
+over the three (31 and 7 of them also among the hour-long campaign's below). Each was re-run
+on master and on 1.9.2 with the harness as it is now, the ones over a thousand characters
+shrunk with `oxpecker shrink`, and whatever was not plainly a known family reduced by hand.
+
+| the 48 hard signatures | signatures |
+|---|---|
+| new, four causes: compiled strictness not restored after a throw, master (§5.14, 1); the Java map iterator prototype, master (§5.14, 1); `super` in a `catch` clause (§5.8, 1); `return()` in a `yield*` into a `finally` that yields (§5.13, 2) | 5 |
+| the harness's own, both fixed: a host method's exception as an engine crash, the timeout in a promise job as an interpreter crash | 2 |
+| not a hard finding when re-run (the modes agree but for Java types): the order of the members of the harness's `J` | 1 |
+| BigInt in a number-typed local (§3.4) | 8 |
+| rest parameter of a direct-call target (§5.10), two through an optional call `f?.()`, one through a spread of the rest parameter | 5 |
+| interpreted object spread of a number (§5.12) | 4 |
+| Proxy `has` on a read (§4.1) | 3 |
+| `return()` into a `finally` that yields (§5.13, first form) | 3 |
+| continuations (§5.6) | 3 |
+| `++` wrapping at int32 (§3.2) | 2 |
+| the block scope lost at a `yield` after a try/catch (§5.4) | 1 |
+| "bad local variable type" (§5.3): a `yield` in the `finally` of a try/catch whose `try` holds an object literal with a method | 1 |
+| `this` under continuations on master (§5.14) | 1 |
+| crashes in both modes already in §5.5: `padStart`, string doubling (here `f += f` on a function), `Array.splice()` without arguments, the string iterator prototype (twice, once through `Object.groupBy`), a spread the code generators do not know (here as a statement in a block), the `Date` assertion, a Java array's `__proto__`, the Proxy descriptor | 9 |
+
+| the 9 soft signatures | signatures |
+|---|---|
+| a known family seen as a timeout: `++` wrapping at int32 makes a compiled loop endless (§3.2); compiled code throws for a BigInt where the interpreter runs on into the limit (§3.4); compiled code stops at the lost scope of §5.4 where the interpreter runs on into the limit | 3 |
+| continuations (§5.6), one in an unbounded recursion | 2 |
+| the message of a number that is not a function (§5.7) | 1 |
+| the instruction limit alone: compiled code counts more instructions for the same loop of closures, and the modes agree with a larger limit | 1 |
+| not reproduced: a wall-clock timeout (the modes agree but for Java types), and a timeout in both modes (a native loop over an array of length 2^32 - 2, which the watchdog ends) | 2 |
+
+Four regressions were added for the new causes. Two things the tables rest on and do not
+show: a signature is coarse, so a signature shared with the hour-long campaign was read again
+here and not taken over; and the shrinker keeps the coarse verdict, so one shrunk program had
+moved to another cause (BigInt, §3.4) than the one its 5 000 characters were recorded for,
+which was read in the original and is BigInt as well. Still not read: run alone over 60 seeds
+on master, `generator_protocol` gave a hard verdict three times and `proxy_operations` an
+engine crash twice.
+
+### The hour-long generator campaign of 2026-12-08 (Rhino master)
+
+The last configuration of the table above (every step, one compiled program in four through
+class files, seed 11, an empty corpus, five generator processes), for 60 minutes instead of
+27, kept under `runs/gen-cov-d60-new`:
+
+| | 27 minutes | 60 minutes |
+|---|---|---|
+| lines | 58.5 % | 59.2 % (30 510 of 51 528) |
+| branches | 52.1 % | 53.3 % |
+| programs | 49 009 (29.6 a second) | 95 299 (26.4) |
+| corpus entries | 2 087 | 2 254 |
+
+Twice the time bought 0.7 of a point of lines: this generator set is near its plateau at an
+hour. Without the packages the harness cannot reach (CommonJS, serialization, the debugger) it
+is 60.0 % of lines.
+
+**All 49 hard signatures were read**, each re-run on master (all 49 reproduce) and on 1.9.2,
+the long ones shrunk with `oxpecker shrink` and the new-looking ones reduced by hand.
+
+| | signatures |
+|---|---|
+| new, five causes: `return()` into a `finally` that yields (§5.13, 3), `this` under continuations on master (§5.14, 4), a compiled generator's block scope lost at a `yield` after a try/catch (§5.4, 2; first taken for master-only), a typed array from the array iterator prototype on master (§5.14, 1), `apply` with an array from a local into a rest parameter (§5.2, 1) | 11 |
+| the harness's own | 1 |
+| `++` wrapping at int32 (§3.2) | 5 |
+| BigInt in a number-typed local (§3.4), one through the new `--o[k]` | 6 |
+| Proxy `has` on a read (§4.1), two through `proxy.g **= v` | 4 |
+| rest parameter of a direct-call target (§5.10) | 3 |
+| interpreted object spread of a number (§5.12) | 4 |
+| Java `Integer` against `Double` (§3.6) | 2 |
+| crashes in both modes already in §5.5 or §5.3 (the `Date` assertion, string doubling, a Java array's `__proto__` twice, `padStart`, the string iterator prototype, `typedArray.set()`, "bad local variable type", the Proxy descriptor, `repeat` out of memory) | 10 |
+| continuations (§5.6) | 3 |
+
+The loop counted the known ones as new because a campaign on master starts with an empty known
+set. Five regressions were added for the new causes.
+
+**The harness's own, fixed since:** when the instruction limit fired while the harness drained
+the promise jobs, the interpreted outcome was a crash (`IllegalStateException:
+InvocationTargetException` out of `RhinoCompat.drainMicrotasks`, which calls Rhino
+reflectively) where the compiled one was a timeout. It needs a program that asks for
+continuations (the reproducer names `__pause` in a function never called): Rhino runs the
+jobs itself when a top-level call ends, which is where the compiled mode's limit fired, but
+not after `executeScriptWithContinuations`, so the interpreter's jobs ran in the harness's
+own drain, where nothing unwrapped the exception. `drainMicrotasks` now rethrows the
+cause, and whatever a job throws is classified as it is for the body
+(`test_budget_timeout_during_promise_jobs_in_both`). Seen while writing that test and not
+fixed: a thenable that resolves with itself from a `then` without a branch
+(`then(resolve) { resolve(t); }`) queues jobs without end and is never stopped by the
+instruction limit, in either mode on either target; the watchdog ends it after the wall limit
+and the JVM is restarted. With a loop in the `then` the limit fires.
+
+**The 10 soft signatures, all read since**, re-run on both targets with the default
+instruction limit and with twenty times it:
+
+| | signatures |
+|---|---|
+| a known family seen as a timeout: `++` wrapping at int32 makes a compiled loop endless (§3.2); compiled code throws for a BigInt where the interpreter runs on into the limit (§3.4); the interpreter's `InternalError` of §5.13's second form where compiled code runs on into the limit | 3 |
+| continuations (§5.6) | 2 |
+| Java `Integer` against `Double` only, when re-run (§3.6) | 2 |
+| the message of a number that is not a function (§5.7) | 1 |
+| unbounded recursion through a Proxy trap: the interpreter's frame limit is an error the script's `try` catches, compiled code's Java stack overflow is not | 1 |
+| a timeout in both modes when re-run (the watchdog) | 1 |
+
+None is a new cause.

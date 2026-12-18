@@ -1510,7 +1510,70 @@ lazily loaded slot whose descriptor exposes the raw loader until the property is
 parameters in arrows and patterns; generators declare the `syntax` key they need and the
 registry drops them when the probed table says unsupported.
 
+**Widening the generators (December 2026).** Coverage had stopped at 59.8 % of 1.9.2's lines
+after three hours, and the cause was in the generators, not the loop: nothing was called on a
+string (the method-call generators asked for an object), 60 of 513 probed methods had typed
+parameters, and no generator built a promise, a `DataView` or a regexp with a subject that
+matches it. What was added, in the order it was measured (Rhino master, 27 minutes from an
+empty corpus; the table and the Rhino bugs it found are in `docs/findings-explained.md` §7):
+
+- *Overloads and primitive receivers* (`il/environment.py`, `il/strategies.py`,
+  `generators/calls.py`): a method has one or several typed parameter lists (413 of 513 are
+  typed), `method_arguments` draws one, usually whole, and any values one time in ten;
+  `receiver_group` gives a primitive its wrapper's methods and `primitive_method_call` calls
+  them. An *instance maker* is the value maker of a builtin's instances (a RegExp, a Promise):
+  drawn when a typed parameter asks for one and none is visible, and not part of the prefix.
+- *Regexps as trees* (`il/regexp.py`, `generators/regexp.py`): the pattern is a tree, `render`
+  is the only place that spells pattern syntax and makes every tree a valid pattern, the
+  operation mutator rewrites one node, and `subjects` derives a string the pattern accepts (86 %
+  of drawn patterns match theirs), which is what makes the matcher run. `backtracking_safe`
+  keeps an unbounded quantifier out of another: the instruction budget does not stop a match.
+- *Promises and builtins with arguments* (`generators/promises.py`, `generators/builtins.py`):
+  reactions probe, so the order of jobs is compared between the modes; buffers with views that
+  fit, dates from parts and text, JSON and URI text, number text, generator objects driven
+  through `next`, `return` and `throw`. The texts are pools in `il/environment.py`.
+- *Constructs the method report listed as never run* (`generators/runtime.py`, new operations
+  `IncrementProperty`, `IncrementElement`, `IncrementComputedProperty`,
+  `IncrementSuperProperty`, `CallTaggedTemplate`): `oxpecker coverage RUN --methods CLASS` names
+  the methods never entered, which is how `o.k++`, tagged templates and literal spreads (the
+  spread operations existed and no generator emitted them) were found missing.
+- *Rare-probe energy* (`fuzz.Rarity`): a parent that found coverage in a Rhino class few
+  entries found any in is extended up to three times as often.
+- *Class files* (`harness ClassFiles`, `--class-compiler N`): one compiled-mode program in N
+  through `ClassCompiler`.
+
+Lines went from 50.0 % to 58.5 % of master and runs from 38.9 to 29.6 a second: the new
+programs are slower to draw and to run. Changing the generators changes what every stored
+choice sequence replays to (a pool index means another generator), so a corpus from before a
+change of the generator set is not a seed for a run after it; these runs started empty.
+Generator weights that follow coverage yield, the proposal's other steering idea, cannot be
+changed during a run for the same reason.
+
 ## 27. Open items
+
+- The findings of the December campaigns are triaged (`docs/findings-explained.md` §7): the 49
+  hard and 10 soft signatures of the hour-long one of 2026-12-08, and the 48 hard and 9 soft of
+  the three 27-minute ones. Nine new causes in all, each a regression. Not read: the hard
+  verdicts `generator_protocol` and `proxy_operations` gave when run alone over 60 seeds.
+- A soft finding that is a timeout in one mode is most often a hard family behind the
+  instruction limit (three of the 9 soft signatures of the 27-minute campaigns and three of the
+  hour-long one's 10) or the limit itself (compiled code counts more instructions for a loop of
+  closures). Re-running a soft timeout with a larger limit before recording it would sort the
+  two.
+- Programs that end in the watchdog cost a JVM; the one read is a native loop over an array
+  whose length was set to 2^32 - 2, which the instruction limit cannot stop.
+- An endless chain of promise jobs whose `then` has no branch (`then(resolve) { resolve(t); }`
+  resolving with the thenable itself) is not stopped by the instruction limit, only by the
+  watchdog, which costs a JVM restart. (The timeout during the promise jobs that was reported
+  as an interpreter crash is fixed: `RhinoCompat.drainMicrotasks` rethrows the cause.)
+- Coverage is near its plateau for this generator set at an hour on master (59.2 % of lines
+  against 58.5 % at 27 minutes).
+- The run-to-run spread of coverage is not measured: one run per configuration so far.
+- The core runtime still has the most lines never run (`ScriptRuntime` 743, `Interpreter` 585,
+  `ScriptableObject` 528): what the method report lists now is E4X, `for each`, array
+  comprehensions and legacy `const` (other language versions), and the Java embedding API.
+- A corpus does not survive a change of the generator set; a migration (replay to programs,
+  keep the programs) would let a campaign keep its corpus across such changes.
 
 - Size `fuzz.LineageCache` to the corpus (or bound it by bytes) and measure the run rate before
   and after. The largest known win.

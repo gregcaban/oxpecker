@@ -1,75 +1,48 @@
+// [undefined]
+const v0 = undefined;
 // [builtin_object_instance]
-var n1 = 16;
-const f2 = Array;
+let n1 = 16;
+var f2 = Array;
 let arr3 = new f2(n1);
-const o5 = new Set();
-// [plain_function]
-var f8 = function (p9, p10, p11) {
-    [-4, 0, 127, 6, 1, -4, 10, -2, 3221225471, 4294967294];
-    const s13 = arr3.toString();
-    return o5;
-};
-var o14 = f8(n1, f2, arr3);
-__probe("step", o14, f8, o5, arr3, f2, n1);
-// [int_array]
-var arr15 = [4, 3221225471, -8, 128, 2, 8, -7, 3, 9007199254740992, 3];
-__probe("step", arr15, o14, f8, o5, arr3, f2);
-// [property_update]
-arr15.length += n1;
-__probe("step", arr15, o14, f8, o5, arr3, f2);
-// [integer]
-var n16 = 0b11011110111;
-__probe("step", n16, arr15, o14, f8, o5, arr3);
-// [computed_property_assignment]
-o14[o5] = f8;
-__probe("step", n16, arr15, o14, f8, o5, arr3);
-// [number_computation]
-const o17 = Math;
-let n18 = 64;
-let n20 = 3.0;
-let n21 = o17.round(16);
-let n22 = n20 ** arr3;
-const n23 = ~arr3;
-var n24 = o17.sqrt(n23);
-var b25 = !n23;
-const n27 = o17.max(o17.pow(b25, 16), n23);
-__probe("step", n27, b25, n24, n23, n22, n21);
-// [type_test]
-var s28 = typeof n22;
-s28 === "symbol";
-__probe("step", s28, n27, b25, n24, n23, n22);
-function f32(p33, p34, p35) {
-    parseFloat >> undefined;
-    return p34;
+var f4 = Set;
+var o5 = new f4();
+// [complex_for_loop]
+for (var [i10, i11] = (() => {
+    var n8 = 0;
+    return [n8, 6];
+})(); i10 < i11; i10++, i11--) {
 }
-function f37(p38, ...p39) {
-    o5.add(f2);
-    let n42 = 0;
-    while ((() => {
-        let b44 = n42 < 0;
-    return b44;
+__probe("step", o5, f4, arr3, f2, n1, v0);
+// [while_loop]
+let n21 = 0;
+while ((() => {
+    var b23 = n21 < 4;
+    return b23;
 })()) {
-        var n49 = 9007199254740991 - -127;
-        var o50 = J;
-        var s52 = o50.typeOf(n49);
-        var v54 = o50.echo(n49);
-        const f55 = parseInt;
-        n42++;
-    }
-    let f57 = Uint8Array;
-    let n58 = 28;
-    new f57(n58);
-    var v60 = b25 || o14;
-    f32(arr15, n21, n18);
-    return n21;
+    -0x40;
+    let n27 = n21++;
 }
-for (let i62 = 0; i62 < 10; i62++) {
-    var n64 = f32(arr15, n24, n16);
+__probe("step", n21, o5, f4, arr3, f2, n1);
+function f28(p29, p30, p31) {
+    let f32 = parseFloat;
+    let n33 = f32(p30);
+    new Map();
+    return "򄵵ÅMþ";
 }
-for (let i65 = 0; i65 < 100; i65++) {
-    var n67 = f37(n23, "-0");
+function f36(p37, p38, p39, p40) {
+    let o41 = Reflect;
+    const arr43 = [p37, 0, n1];
+    var v44 = o41.apply(f4, p37, arr43);
+    let v45 = v44;
+    return arr3;
 }
-__probe("warm", f37, f32, s28, n27, b25, n24);
-let n68 = f37(f37, s28);
-var n69 = f32(arr15, n21, n16);
-__probe("end", n69, n68, f37, f32, s28, n27);
+for (let i46 = 0; i46 < 100; i46++) {
+    f28(0, "򄵵ÅMþ", "򄵵ÅMþ");
+}
+for (let i49 = 0; i49 < 100; i49++) {
+    f36(o5, 0, 0, f36);
+}
+__probe("warm", f36, f28, n21, o5, f4, arr3);
+var arr52 = f36(arr3, 0, n21, f36);
+const s53 = f28(o5, "-0", "-0");
+__probe("end", s53, arr52, f36, f28, n21, o5);
