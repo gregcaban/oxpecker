@@ -35,7 +35,10 @@ flowchart LR
 
 ## Install
 
-JDK 21 and Python 3.13.
+JDK 21 and Python 3.13. The JDK is found by itself where Homebrew puts it and, on macOS, among the
+installed ones of any vendor; elsewhere, or to choose one, set `OXPECKER_JAVA` (the `java` to run
+the harness with) and `OXPECKER_JAVA_HOME` (the JDK to build with). `./gradlew` needs the shell's
+`java` or `JAVA_HOME` to be 21 or newer.
 
 ```bash
 (cd harness-java && ./gradlew fatJar)              # harness jar, bundles Rhino 1.9.2 from Maven Central
