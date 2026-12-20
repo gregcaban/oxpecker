@@ -1,6 +1,20 @@
 #!/bin/sh
 # Runs the Java harness with the JDK Rhino needs. Build first: (cd harness-java && ./gradlew fatJar)
-JAVA="${OXPECKER_JAVA:-/usr/local/opt/openjdk@21/bin/java}"
+# The java: OXPECKER_JAVA, else the one of OXPECKER_JAVA_HOME, else a Homebrew JDK 21 (Intel or
+# Apple silicon), else the JDK 21 macOS knows of (any vendor), else the one of JAVA_HOME, else
+# `java` on the PATH. oxpecker/targets.py (java_home, java) looks in the same places in this order.
+JAVA="$OXPECKER_JAVA"
+if [ -z "$JAVA" ] && [ -n "$OXPECKER_JAVA_HOME" ]; then JAVA="$OXPECKER_JAVA_HOME/bin/java"; fi
+if [ -z "$JAVA" ]; then
+  for HOME21 in /usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home; do
+    if [ -z "$JAVA" ] && [ -x "$HOME21/bin/java" ]; then JAVA="$HOME21/bin/java"; fi
+  done
+fi
+if [ -z "$JAVA" ] && [ -x /usr/libexec/java_home ]; then
+  HOME21="$(/usr/libexec/java_home -F -v 21 2>/dev/null)" && [ -n "$HOME21" ] && JAVA="$HOME21/bin/java"
+fi
+if [ -z "$JAVA" ] && [ -n "$JAVA_HOME" ]; then JAVA="$JAVA_HOME/bin/java"; fi
+JAVA="${JAVA:-java}"
 LIBS="$(dirname "$0")/../harness-java/build/libs"
 # OXPECKER_RHINO=NAME runs the harness built for that Rhino target (oxpecker build-harness NAME,
 # rhino-targets.toml). Unset, or the default target without a jar of its own: the plain fatJar.

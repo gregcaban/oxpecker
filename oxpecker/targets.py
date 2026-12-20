@@ -28,9 +28,41 @@ ENV = "OXPECKER_RHINO"
 LIBS = ROOT / "harness-java" / "build" / "libs"
 SOURCES = ROOT / "build" / "rhino"                    # git targets are checked out here, one directory each
 CAPABILITIES = ROOT / "oxpecker" / "environment" / "capabilities"
-_LOCAL_JDK = "/usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"     # as harness-java/gradle.properties
-# The JDK 21 Rhino and the harness build with: OXPECKER_JAVA_HOME, else the local Homebrew one, else JAVA_HOME (CI).
-JAVA_HOME = os.environ.get("OXPECKER_JAVA_HOME") or (_LOCAL_JDK if os.path.isdir(_LOCAL_JDK) else os.environ.get("JAVA_HOME", ""))
+# Where Homebrew puts JDK 21, on Intel and on Apple silicon.
+_HOMEBREW_JDKS = ("/usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home",
+                  "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home")
+_MAC_JAVA_HOME = "/usr/libexec/java_home"             # macOS's own finder of installed JDKs
+
+
+def java_home() -> str:
+    """The home of the JDK 21 that Rhino and the harness are built and run with, or "" when none
+    is found: OXPECKER_JAVA_HOME, else the home OXPECKER_JAVA is the bin/java of, else a
+    Homebrew JDK 21, else the JDK 21 macOS knows of (any vendor, under
+    /Library/Java/JavaVirtualMachines), else JAVA_HOME (CI). bin/harness looks in the same
+    places in the same order."""
+    if home := os.environ.get("OXPECKER_JAVA_HOME"):
+        return home
+    if java := os.environ.get("OXPECKER_JAVA"):
+        path = Path(java)
+        if path.parent.name == "bin":
+            return str(path.parent.parent)
+    for home in _HOMEBREW_JDKS:
+        if os.path.isdir(home):
+            return home
+    if os.path.exists(_MAC_JAVA_HOME):
+        found = subprocess.run([_MAC_JAVA_HOME, "-F", "-v", "21"], capture_output=True, text=True)
+        if found.returncode == 0 and found.stdout.strip():
+            return found.stdout.strip()
+    return os.environ.get("JAVA_HOME", "")
+
+
+def java() -> str:
+    """The `java` the harness and the tools under harness-java/tools run with: OXPECKER_JAVA,
+    else the one of `java_home()`, else whatever `java` is on the PATH."""
+    if java := os.environ.get("OXPECKER_JAVA"):
+        return java
+    home = java_home()
+    return str(Path(home) / "bin" / "java") if home else "java"
 
 
 @dataclass(frozen=True)
@@ -95,12 +127,14 @@ def capabilities(name: str) -> Path:
 def build(name: str, *, quiet: bool = False) -> Path:
     """Builds the harness jar of a target, checking out and building Rhino first for a git one."""
     t = get(name)
-    env = dict(os.environ, JAVA_HOME=JAVA_HOME)
+    home = java_home()
+    env = dict(os.environ, JAVA_HOME=home) if home else dict(os.environ)
     props = [f"-PrhinoVersion={t.version}", f"-PrhinoApi={t.api}", f"-PharnessJar=harness-{name}.jar"]
     if t.git:
         props.append(f"-PrhinoJar={_rhino_jar(t, env, quiet)}")
-    # gradle.properties pins org.gradle.java.home to a local path; the command line wins.
-    _run(["./gradlew", "-q", f"-Dorg.gradle.java.home={JAVA_HOME}", "fatJar", *props], ROOT / "harness-java", env, quiet)
+    # Gradle itself runs on that JDK too, whatever the shell's default one is.
+    gradle_jdk = [f"-Dorg.gradle.java.home={home}"] if home else []
+    _run(["./gradlew", "-q", *gradle_jdk, "fatJar", *props], ROOT / "harness-java", env, quiet)
     return LIBS / f"harness-{name}.jar"
 
 

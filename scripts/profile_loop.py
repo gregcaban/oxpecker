@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from oxpecker import fuzz as fz                       # noqa: E402
 from oxpecker import judge                            # noqa: E402
+from oxpecker import targets                          # noqa: E402
 from oxpecker.harness import client as hc             # noqa: E402
 from oxpecker.harness.compare import compare_run      # noqa: E402
 from oxpecker.il.options import GenOptions            # noqa: E402
@@ -93,7 +94,7 @@ def jfr_start(client, out: Path, name: str) -> None:
     client's pid is the JVM's); it is written to OUT/name when the JVM exits. Started with jcmd
     rather than a JVM flag: the flag's startup line goes to stdout, the harness's reply channel."""
     import subprocess
-    jcmd = Path(os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")).with_name("jcmd")
+    jcmd = Path(targets.java()).with_name("jcmd")
     subprocess.run([str(jcmd), str(client.proc.pid), "JFR.start", "settings=profile", f"filename={out / name}",
                     "dumponexit=true"], check=True, stdout=subprocess.DEVNULL)
 
@@ -425,7 +426,7 @@ JFR_PHASES = (          # first match wins, looked for anywhere in the sample's 
 def cmd_jfr(args) -> None:
     """Share of the harness JVM's sampled CPU per phase of a case."""
     import subprocess
-    jfr = Path(os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")).with_name("jfr")
+    jfr = Path(targets.java()).with_name("jfr")
     raw = subprocess.run([str(jfr), "print", "--json", "--events", "jdk.ExecutionSample", "--stack-depth", "200", args.file],
                          check=True, capture_output=True, text=True).stdout
     events = json.loads(raw)["recording"]["events"]

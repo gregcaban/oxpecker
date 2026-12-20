@@ -208,12 +208,11 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
     with a regexp literal throws NullPointerException ("this.re" is null), on 1.9.2 and on master
     4c3d79b: nothing calls the generated _reInit for class files. ClassFiles calls it itself. If
     this test fails because the second script ran, Rhino fixed it: drop that call and this test."""
-    import os
     import subprocess
 
     jar = targets.jar(targets.current())
     tool = Path(__file__).resolve().parents[1] / "harness-java" / "tools" / "Jsc.java"
-    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    java = targets.java()
     if not jar.exists() or not Path(java).exists():
         pytest.skip("harness jar or JDK missing")
 
@@ -237,13 +236,12 @@ def test_top_level_this_under_continuations_is_rhinos():
     (the harness passes the global object to the three-argument exec, which the entry point for
     continuations has no parameter for). If this fails on master because all three give the
     global object, Rhino changed it: the regression then expects equal there too."""
-    import os
     import subprocess
 
     target = targets.current()
     jar = targets.jar(target)
     tool = Path(__file__).resolve().parents[1] / "harness-java" / "tools" / "ThisUnderContinuations.java"
-    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    java = targets.java()
     if not jar.exists() or not Path(java).exists():
         pytest.skip("harness jar or JDK missing")
     proc = subprocess.run([java, "-cp", str(jar), str(tool)], capture_output=True, text=True, timeout=120)
