@@ -534,7 +534,10 @@ def seeded_data(seed: int | None = None, *, rng=None, prefix=None):
 
     from hypothesis.internal.conjecture.data import ConjectureData
 
-    return ConjectureData(random=rng if rng is not None else Random(seed), prefix=prefix, provider=SeededProvider)
+    # No prefix is spelled by leaving the argument out: Hypothesis's default for it is None in
+    # 6.170.14 and () in 6.177.1, which takes len() of it, so passing None there is a TypeError.
+    replay = {} if prefix is None else {"prefix": prefix}
+    return ConjectureData(random=rng if rng is not None else Random(seed), provider=SeededProvider, **replay)
 
 
 def draw(strategy: st.SearchStrategy, seed: int = 0):
