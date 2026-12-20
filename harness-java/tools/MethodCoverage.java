@@ -21,9 +21,15 @@ import org.jacoco.core.data.SessionInfoStore;
  *
  * Prints one tab-separated line per method of each named class and its nested classes: class,
  * method, descriptor, first line, lines missed, lines total, entered (1/0).
+ *
+ * With --lines as the first argument (oxpecker coverage --lines) it prints, for the same classes,
+ * "M", class, method, descriptor, first line, last line per method and "L", class, line, status
+ * per line that has code: status 1 never run, 2 run, 3 run in part (some of its branches).
  */
 public class MethodCoverage {
     public static void main(String[] args) throws Exception {
+        boolean lines = args.length > 0 && args[0].equals("--lines");
+        if (lines) args = java.util.Arrays.copyOfRange(args, 1, args.length);
         ExecutionDataStore store = new ExecutionDataStore();
         try (FileInputStream in = new FileInputStream(args[0])) {
             ExecutionDataReader r = new ExecutionDataReader(in);
@@ -51,6 +57,16 @@ public class MethodCoverage {
             boolean wanted = false;
             for (int i = 1; i < args.length; i++) if (outer.equals(args[i])) wanted = true;
             if (!wanted) continue;
+            if (lines) {
+                for (IMethodCoverage m : cc.getMethods()) {
+                    System.out.println("M\t" + name + "\t" + m.getName() + "\t" + m.getDesc() + "\t" + m.getFirstLine() + "\t" + m.getLastLine());
+                }
+                for (int ln = cc.getFirstLine(); ln <= cc.getLastLine(); ln++) {
+                    int status = cc.getLine(ln).getStatus();     // ICounter: 0 empty, 1 not covered, 2 fully, 3 partly
+                    if (status != 0) System.out.println("L\t" + name + "\t" + ln + "\t" + status);
+                }
+                continue;
+            }
             for (IMethodCoverage m : cc.getMethods()) {
                 System.out.println(name + "\t" + m.getName() + "\t" + m.getDesc() + "\t" + m.getFirstLine() + "\t"
                         + m.getLineCounter().getMissedCount() + "\t" + m.getLineCounter().getTotalCount() + "\t"

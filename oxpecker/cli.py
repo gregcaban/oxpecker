@@ -364,6 +364,21 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         print(coverage.format_methods(coverage.method_coverage(exec_file, classes, target), classes,
                                       min_missed=args.methods_min, limit=args.methods_limit))
         return 0
+    if args.lines:
+        exec_file = corpus / "coverage.exec"
+        if not exec_file.exists():
+            print(f"no {exec_file}: per-line coverage needs the run's JaCoCo checkpoint", file=sys.stderr)
+            return 1
+        from . import targets
+        target = (run / "target.txt").read_text().split()[0] if (run / "target.txt").exists() else targets.current()
+        cls, _, names = args.lines.partition(":")
+        src = coverage.source_file(cls, target)
+        if src is None:
+            print(f"(no source of {cls} for Rhino {target} under build/rhino: line numbers only)", file=sys.stderr)
+        print(coverage.format_lines(coverage.line_coverage(exec_file, cls, target),
+                                    src.read_text(encoding="utf-8").splitlines() if src else None,
+                                    [n for n in names.split(",") if n], context=args.lines_context))
+        return 0
     finished = summary.get("coverage")
     if finished and not approximate and rows and rows[-1].get("time", 0) <= last.stat().st_mtime + 1:
         cov = finished                                   # the run is over: its own report
@@ -831,6 +846,10 @@ def main(argv: list[str] | None = None) -> int:
     cv.add_argument("--methods", metavar="CLASS[,CLASS...]",
                     help="instead of the summary: these classes' methods by lines never run (names as --missed prints "
                          "them: ScriptRuntime, regexp.NativeRegExp); analysed from coverage.exec by harness-java/tools/MethodCoverage.java")
+    cv.add_argument("--lines", metavar="CLASS[:METHOD,...]",
+                    help="instead of the summary: the lines of these methods of one class the run never reached (!) or "
+                         "ran in part (~), with the source of a git target (build/rhino/TARGET); every method when none is named")
+    cv.add_argument("--lines-context", type=int, default=2, help="with --lines: source lines shown around a marked one")
     cv.add_argument("--methods-min", type=int, default=3, help="with --methods: hide methods with fewer lines missed")
     cv.add_argument("--methods-limit", type=int, default=0, help="with --methods: at most N methods per class (0: all)")
     cv.set_defaults(fn=cmd_coverage)
