@@ -9,14 +9,14 @@ Every construct a generator can build is one of the operation classes below; ope
 keywords and modes are enums; builtins, keys and methods are registry entries (environment.py).
 The only `str` fields are the characters of a string literal (`LoadString.value`), a regexp
 pattern (`LoadRegExp.pattern`) and the fixed parts of a template literal
-(`CreateTemplateString.parts`). A guard test enumerates them."""
+(`CreateTemplateString.parts`, `CallTaggedTemplate.parts`). A guard test enumerates them."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
 from enum import Enum, Flag, auto
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from .types import Key, Type
 
@@ -468,7 +468,8 @@ class LoadNewTarget(Operation):                     # 3046
 class LoadRegExp(Operation):                        # 386
     pattern: str
     flags: RegExpFlag = RegExpFlag.NONE
-    num_outputs = 1
+    tree: Any = field(default=None, repr=False, compare=False)   # the pattern as an il.regexp tree, when it was
+    num_outputs = 1                                              # drawn as one: what the mutators rewrite
     attrs = Attr.MUTABLE
 
     def __post_init__(self) -> None:
@@ -732,11 +733,70 @@ class SetProperty(Operation):                       # 1099: (object, value)
 
 
 @dataclass(frozen=True)
+class CallTaggedTemplate(Operation):                # tag`parts[0]${v0}parts[1]...`: (tag, values...)
+    parts: tuple[str, ...]
+    num_outputs = 1
+    first_variadic = 1
+    attrs = Attr.VARIADIC | Attr.CALL | Attr.MUTABLE
+
+    def __post_init__(self) -> None:
+        if not self.parts:
+            raise ValueError("a template has at least one part")
+
+    def inputs(self) -> int:
+        return len(self.parts)                      # the tag and one value between each two parts
+
+
+@dataclass(frozen=True)
 class UpdateProperty(Operation):                    # 1117: `o.k op= v`
     key: Key
     op: BinaryOperator
     num_inputs = 2
     attrs = Attr.MUTABLE
+
+
+def _check_increment(op: UnaryOperator) -> None:
+    if op not in INCREMENTS:
+        raise ValueError(f"{op} is not an increment or a decrement")
+
+
+# `o.k++`, `--o[1]`, `o[k]--`, `++super.k`: FuzzIL has only `o.k += 1` (UpdateProperty), which Rhino
+# compiles through other nodes (Token.INC/DEC on a property, an element or a super reference:
+# ScriptRuntime.propIncrDecr and elemIncrDecr, Interpreter's DoPropIncDec and DoElemIncDec,
+# BodyCodegen.visitIncDec and visitSuperIncDec never ran in the campaigns before these existed).
+@dataclass(frozen=True)
+class IncrementProperty(Operation):
+    key: Key
+    op: UnaryOperator
+    num_inputs = 1
+    num_outputs = 1
+    attrs = Attr.MUTABLE
+
+    def __post_init__(self) -> None:
+        _check_increment(self.op)
+
+
+@dataclass(frozen=True)
+class IncrementElement(Operation):
+    index: int
+    op: UnaryOperator
+    num_inputs = 1
+    num_outputs = 1
+    attrs = Attr.MUTABLE
+
+    def __post_init__(self) -> None:
+        _check_increment(self.op)
+
+
+@dataclass(frozen=True)
+class IncrementComputedProperty(Operation):         # (object, key)
+    op: UnaryOperator
+    num_inputs = 2
+    num_outputs = 1
+    attrs = Attr.MUTABLE
+
+    def __post_init__(self) -> None:
+        _check_increment(self.op)
 
 
 @dataclass(frozen=True)
@@ -1155,6 +1215,18 @@ class GetComputedSuperProperty(Operation):          # 2423: (key)
     num_inputs = 1
     num_outputs = 1
     required_context = _SUPER_CTX
+
+
+@dataclass(frozen=True)
+class IncrementSuperProperty(Operation):            # `super.k++` (see IncrementProperty)
+    key: Key
+    op: UnaryOperator
+    num_outputs = 1
+    attrs = Attr.MUTABLE
+    required_context = _SUPER_CTX
+
+    def __post_init__(self) -> None:
+        _check_increment(self.op)
 
 
 @dataclass(frozen=True)

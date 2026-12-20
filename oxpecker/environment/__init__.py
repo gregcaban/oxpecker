@@ -38,6 +38,7 @@ SYNTAX: dict[str, str] = {
     "nullish": "var a = null ?? 1;", "exponent": "var a = 2 ** 3;", "bigint": "var a = 1n;", "numeric-separator": "var a = 1_000;",
     "logical-assign": "var a = 1; a ||= 2;", "regexp-named-groups": "/(?<x>a)/.exec('a').groups.x",
     "regexp-lookbehind": "/(?<=a)b/.test('ab')", "regexp-dotall": "/./s.test('\\n')", "regexp-unicode": "/\\u{1F600}/u.test('x')",
+    "regexp-unicode-property": "/\\p{Lu}/u.test('A')", "regexp-unicode-ignorecase": "/a/ui.test('A')",
     "label-block": "L: { break L; }", "with": "with ({}) {}", "trailing-comma-call": "Math.max(1,)",
     "getter-numeric": "var o = {get 0() { return 1; }};", "unicode-escape-id": "var \\u0061 = 1;",
     "hashbang": "#!x\n1", "private-field": "class A { #x; }", "static-block": "class A { static {} }",

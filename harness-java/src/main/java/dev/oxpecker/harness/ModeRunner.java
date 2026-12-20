@@ -98,7 +98,14 @@ final class ModeRunner {
             Script script = null;
             try {
                 try {
-                    script = cx.compileString(src, req.sourceName(), line, null);
+                    if (ClassFiles.wanted(mode, src)) {
+                        o.classCompiler = true;
+                        script = ClassFiles.compile(cx, src, req.sourceName(), line);
+                    } else {
+                        script = cx.compileString(src, req.sourceName(), line, null);
+                    }
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("loading the class files of " + req.sourceName(), e);
                 } catch (RhinoException e) {
                     o.status = Outcome.SYNTAX;
                     o.thrown = new Outcome.Thrown();
@@ -133,6 +140,11 @@ final class ModeRunner {
             } catch (WrappedException e) {
                 Throwable cause = e.getWrappedException();
                 if (cause instanceof StackOverflowError) return resource(o, "stack");
+                if (cause != null && thrownByHostMethod(cause)) {
+                    // `J.list().get(98)` outside a try: the host's own exception, which a script can
+                    // catch and which ends an uncaught script as any thrown value does. Not an engine fault.
+                    return thrown(o, host, cx, "java", null, "JavaException", cause.toString());
+                }
                 return crash(o, cause != null ? cause : e);
             } catch (EvaluatorException e) {
                 String msg = e.details();
@@ -232,6 +244,22 @@ final class ModeRunner {
         o.status = Outcome.CRASH;
         o.engineException = Outcome.describe(t);
         return o;
+    }
+
+    /**
+     * Whether a Java exception Rhino wrapped came out of a host method a script called (a
+     * reflective Method.invoke is on the stack before any Rhino frame), and not out of Rhino's
+     * own code: `java.util.ArrayList.get` under `Method.invoke` under `MemberBox.invoke` is the
+     * host list refusing an index; the same exception with a Rhino frame above any reflection
+     * is Rhino's.
+     */
+    static boolean thrownByHostMethod(Throwable cause) {
+        for (StackTraceElement frame : cause.getStackTrace()) {
+            String cls = frame.getClassName();
+            if (cls.startsWith("org.mozilla.javascript.")) return false;
+            if (cls.equals("java.lang.reflect.Method") && frame.getMethodName().equals("invoke")) return true;
+        }
+        return false;
     }
 
     private static Outcome thrown(Outcome o, Host host, Context cx, String kind, Object value,

@@ -1,58 +1,53 @@
 // [builtin_object_instance]
-var o2 = new WeakMap();
-// [boolean]
-let b3 = true;
-// [computed_super_property]
-var o6 = {
-    __proto__: o2,
-    m() {
-        let v5 = super[WeakMap];
+new WeakMap();
+// [thenable]
+var o7 = {
+    then(p5, p6) {
+        __probe("step", p6, p5);
+        throw true;
     },
 };
-let s7 = "m";
-var v8 = o6[s7]();
-__probe("step", v8, s7, o6, b3, o2);
+let f8 = Promise;
+var o9 = f8.resolve(o7);
+var f10 = function (p11) {
+    __probe("step", p11, f10, o9, f8, o7);
+    return p11;
+};
+var f12 = function (p13) {
+    __probe("step", p13, f12, f10, o9, f8, o7);
+    throw o9;
+};
+var o14 = o9.then(f10, f12);
+var o15 = o14;
+__probe("step", o15, o14, f12, f10, o9, f8);
 // [binary]
-let n9 = o6 | WeakMap;
-__probe("step", n9, v8, s7, o6, b3, o2);
-// [property_removal]
-var n10 = s7 / WeakMap;
-const b11 = delete o6.toString;
-__probe("step", b11, n10, n9, v8, s7, o6);
-// [element_assignment]
-o6[1] = v8;
-__probe("step", b11, n10, n9, v8, s7, o6);
-// [builtin_object_instance]
-var b12 = 255n === b3;
-var o14 = new WeakMap();
-__probe("step", o14, b12, b11, n10, n9, v8);
-function f15(p16, p17) {
-    /^a/u;
-    let o19 = Math;
-    +s7;
-    s7 ** 3;
-    const n24 = o19.imul(1024, s7);
-    o19.floor(s7);
-    let b26 = o14 == WeakMap;
-    var v27 = b26 ? o14 : WeakMap;
-    p17 = p16;
-    p16 = p17;
-    p17 = p16;
-    let n29 = 3;
-    var o30 = new Uint32Array(n29);
-    return o30;
+var n16 = f10 % true;
+__probe("step", n16, o15, o14, f12, f10, o9);
+// [integer]
+var n18 = {} ** true;
+const n19 = 1;
+__probe("step", n19, n18, n16, o15, o14, f12);
+// [computed_property_assignment]
+o14[f10] = true;
+__probe("step", n19, n18, n16, o15, o14, f12);
+function f20(p21, p22) {
+    o7.then &&= p21;
+    return p21;
 }
-function f31(p32, p33, p34) {
-    delete o2[5];
-    return n10;
+function f23(p24, p25) {
+    var f27 = WeakSet;
+    new f27();
+    p24 = o7;
+    const n29 = 4;
+    return f20;
 }
-for (let i36 = 0; i36 < 10; i36++) {
-    const o38 = f15(b12, n9);
+for (let i30 = 0; i30 < 10; i30++) {
+    let n32 = f20(n19, f10);
 }
-for (let i39 = 0; i39 < 100; i39++) {
-    f31(i39, s7, v8);
+for (let i33 = 0; i33 < 10; i33++) {
+    f23(o9, o7);
 }
-__probe("warm", f31, f15, o14, b12, b11, n10);
-var n42 = f31(o14, s7, v8);
-f15(b11, n42);
-__probe("end", n42, f31, f15, o14, b12, b11);
+__probe("warm", f23, f20, n19, n18, n16, o15);
+var f36 = f23(o14, o7);
+const n37 = f20(n18, f10);
+__probe("end", n37, f36, f23, f20, n19, n18);

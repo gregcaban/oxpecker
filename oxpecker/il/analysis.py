@@ -36,6 +36,7 @@ from .types import (
     NULL,
     NULLISH,
     NUMBER,
+    NUMERIC,
     OBJECT,
     PRIMITIVE,
     STRING,
@@ -779,6 +780,14 @@ class Typer:
         elif isinstance(op, (O.SetProperty, O.UpdateProperty, O.ConfigureProperty)):
             if ins[0].Is(OBJECT) or ins[0].Is(FUNCTION):
                 b.set(instr.input(0), ins[0].with_prop(op.key))
+        elif isinstance(op, O.IncrementProperty):
+            if ins[0].Is(OBJECT) or ins[0].Is(FUNCTION):
+                b.set(instr.input(0), ins[0].with_prop(op.key))
+            out(NUMERIC)
+        elif isinstance(op, (O.IncrementElement, O.IncrementComputedProperty, O.IncrementSuperProperty)):
+            out(NUMERIC)
+        elif isinstance(op, O.CallTaggedTemplate):
+            out(calls(ins[0]))
         elif isinstance(op, O.DeleteProperty):
             if ins[0].Is(OBJECT):
                 b.set(instr.input(0), ins[0].without_prop(op.key))
@@ -991,7 +1000,7 @@ def _activation_reason(code: Sequence[Instruction], j: int, defs: Mapping[Var, i
     if isinstance(op, (O.Yield, O.YieldEach)):
         return ActivationReason.YIELD
     if isinstance(op, (O.CallSuperMethod, O.GetSuperProperty, O.SetSuperProperty, O.SetComputedSuperProperty,
-                       O.GetComputedSuperProperty, O.UpdateSuperProperty)):
+                       O.GetComputedSuperProperty, O.UpdateSuperProperty, O.IncrementSuperProperty)):
         return ActivationReason.SUPER
     if isinstance(op, (O.CallFunction, O.CallFunctionWithSpread)):
         callee = code[defs[code[j].input(0)]].op
@@ -1091,7 +1100,8 @@ _RECEIVER_READS = (O.GetProperty, O.DeleteProperty, O.GetElement, O.DeleteElemen
                    O.DeleteComputedProperty, O.CallMethod, O.CallMethodWithSpread, O.CallComputedMethod,
                    O.CallComputedMethodWithSpread)
 _RECEIVER_WRITES = (O.SetProperty, O.UpdateProperty, O.SetElement, O.UpdateElement, O.SetComputedProperty,
-                    O.UpdateComputedProperty, O.ConfigureProperty, O.ConfigureElement, O.ConfigureComputedProperty)
+                    O.UpdateComputedProperty, O.ConfigureProperty, O.ConfigureElement, O.ConfigureComputedProperty,
+                    O.IncrementProperty, O.IncrementElement, O.IncrementComputedProperty)
 LOOP_BODIES = (O.BeginWhileLoopBody, O.BeginDoWhileLoopBody, O.BeginForLoopBody, O.BeginForEachLoop, O.BeginRepeatLoop)
 _LOOP_BODIES = LOOP_BODIES     # the block begins a loop label belongs to (break/continue targets)
 

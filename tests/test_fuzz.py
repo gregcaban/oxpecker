@@ -14,6 +14,7 @@ import pytest
 
 from oxpecker.fuzz import (Corpus, Entry, LineageCache, Observation, Shrinker, compact, decode, draw_lineage,
                            encode, extend, fuzz, parent_weights, replay, speed_weight)
+from oxpecker.fuzz import Rarity
 from oxpecker.harness.compare import DISCARD, EQUAL, HARD, Verdict
 from oxpecker.il import ops
 from oxpecker.il.mutate import Lineage
@@ -165,7 +166,7 @@ def test_lineage_cache_serves_added_entries_and_replays_loaded_ones():
 def test_a_missed_entry_is_rebuilt_from_its_parent_exactly_as_a_full_replay(tmp_path: Path):
     """A cache miss replays only the entry's own round on top of its parent's lineage; on the
     three-hour corpus a full replay cost about 0.23 s per mutation step (lineages to 19 steps)."""
-    fuzz(corpus_dir=tmp_path / "corpus", options=OPTIONS, iterations=150, steps=STEPS, seed=4, runner=FakeRunner(),
+    fuzz(corpus_dir=tmp_path / "corpus", options=OPTIONS, iterations=150, steps=STEPS, seed=5, runner=FakeRunner(),
          findings_dir=tmp_path / "findings", shrink_budget=5, quiet=True, pipeline=False)   # this seed's corpus, drawn in step
     corpus = Corpus(tmp_path / "corpus")
     children = [e for e in corpus.entries if e.parent is not None]
@@ -190,6 +191,35 @@ def test_parents_whose_children_time_out_are_picked_less():
     es = [Entry(i, "", "t", [], 1, ms=20) for i in range(3)]
     w = parent_weights(es, Counter({1: 2, 2: 10}))
     assert w[0] == 1.0 and w[1] == 0.25 and w[2] == 0.5 ** 6
+
+
+def test_entries_holding_coverage_few_others_hold_are_picked_more():
+    """fuzz.Rarity: 40 entries found something new in Interpreter, two of them also in
+    NativeDataView and one in NativePromise alone."""
+    es = [Entry(i, "", "t", [], 1, probes={"Interpreter": [i]}, ms=20) for i in range(40)]
+    es[3].probes["typedarrays/NativeDataView"] = [1]
+    es[7].probes["typedarrays/NativeDataView"] = [2]
+    es.append(Entry(40, "", "t", [], 1, probes={"NativePromise": [5]}, ms=20))
+    es.append(Entry(41, "", "t", [], 1, ms=20))                       # nothing recorded: average
+    rarity = Rarity()
+    w = parent_weights(es, Counter(), rarity)
+    assert rarity.holders["Interpreter"] == 40 and rarity.holders["typedarrays/NativeDataView"] == 2
+    assert w[0] == 1.0 and w[41] == 1.0
+    assert w[3] == w[7] == 3.0 and w[40] == 3.0
+    assert parent_weights(es, Counter({3: 1}), rarity)[3] == 1.5       # times the other factors
+    assert parent_weights(es, Counter()) == [1.0] * 42                # without it: speed and timeouts alone
+
+
+def test_rarity_counts_entries_as_they_arrive():
+    es = [Entry(i, "", "t", [], 1, probes={"A": [i]}) for i in range(10)]
+    rarity = Rarity()
+    rarity.sync(es)
+    es.append(Entry(10, "", "t", [], 1, probes={"B": [0]}))
+    rarity.sync(es)
+    assert rarity.holders == Counter({"A": 10, "B": 1}) and rarity.seen == 11
+    assert rarity.factor(es[10]) == 3.0 and rarity.factor(es[0]) == 1.0
+    rarity.sync(es)                                                   # nothing new: nothing counted twice
+    assert rarity.holders["A"] == 10
 
 
 def test_a_timed_out_run_is_not_added_to_the_corpus(tmp_path: Path):
@@ -397,7 +427,7 @@ def test_findings_are_shrunk_and_recorded_in_their_own_process(tmp_path: Path):
     with HarnessClient(quiet=True, coverage=True) as client:
         if not client.info().get("coverage"):
             pytest.skip("coverage agent not attached")
-        summary = fuzz(corpus_dir=tmp_path / "corpus", options=GenOptions(), iterations=120, seed=1, client=client,
+        summary = fuzz(corpus_dir=tmp_path / "corpus", options=GenOptions(), iterations=120, seed=2, client=client,
                        findings_dir=out, known=set(), shrink_budget=10, source_shrink_budget=20, quiet=True,
                        shrink_process=True)
     stats = summary["stats"]

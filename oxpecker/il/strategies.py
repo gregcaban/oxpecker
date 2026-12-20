@@ -94,6 +94,7 @@ class GeneratorSpec:
 
 REGISTRY: dict[str, GeneratorSpec] = {}
 VALUE_MAKERS: dict[Type, GeneratorSpec] = {}
+INSTANCE_MAKERS: dict[Type, GeneratorSpec] = {}     # for a builtin's instances (a RegExp, a Promise): not in the prefix
 TEMPLATES: dict[str, "TemplateSpec"] = {}
 
 
@@ -163,6 +164,16 @@ def value_maker(t: Type):
     """Mark a registered generator as the fallback for `variable(t)` on an empty pool."""
     def decorate(strategy):
         VALUE_MAKERS[t] = strategy.spec
+        return strategy
+    return decorate
+
+
+def instance_maker(t: Type):
+    """Mark a registered generator as what `variable(t)` draws when no variable is known to be an
+    instance of the builtin `t` names (a typed parameter asks for a RegExp and none is visible).
+    Unlike a value maker it is not part of the program prefix."""
+    def decorate(strategy):
+        INSTANCE_MAKERS[t] = strategy.spec
         return strategy
     return decorate
 
@@ -280,6 +291,8 @@ def variable(draw, b: Builder, t: Type = ANY) -> Var:
 def _maker_for(t: Type) -> GeneratorSpec | None:
     if t in VALUE_MAKERS:
         return VALUE_MAKERS[t]
+    if t in INSTANCE_MAKERS:
+        return INSTANCE_MAKERS[t]
     for mt, spec in VALUE_MAKERS.items():
         if mt.Is(t):
             return spec
@@ -339,6 +352,38 @@ def arguments_for(draw, b: Builder, f: Var) -> list[Var]:
         else:
             args.append(draw(variable(b, p.type)))
     return args
+
+
+@st.composite
+def instance(draw, b: Builder, v: Var, t: Type) -> Var:
+    """`v` when it is known to be an instance of the builtin `t` names, else a fresh one from the
+    instance maker. `variable(t)` answers with a variable of unknown type half the time (loose
+    inputs are wanted in general); a generator about promises or regexps that got an `undefined`
+    would only throw a TypeError on its first call."""
+    if b.type_of(v).Is(t):
+        return v
+    maker = INSTANCE_MAKERS.get(t)
+    if maker is not None and maker.applicable(b):
+        made = draw(maker.strategy(b))
+        if made is not None:
+            return made
+    return v
+
+
+@st.composite
+def method_arguments(draw, b: Builder, m, limit: int = 3) -> list[Var]:
+    """Arguments for calling the method `m`: one of its typed parameter lists (usually whole,
+    sometimes cut short, since trailing parameters are optional in most builtins), each argument
+    drawn for its type; with p=0.1, or when nothing is known about the parameters, up to `limit`
+    values of any type, which is what reaches the argument checks."""
+    loose = draw(maybe(0.1))
+    if m.overloads and not loose:
+        params = pick(draw, m.overloads)
+        n = len(params)
+        if n and draw(maybe(0.15)):
+            n = draw(st.integers(0, n))
+        return [draw(variable(b, t)) for t in params[:n]]
+    return draw(st.lists(variable(b), max_size=max(1, min(m.arity, limit))))
 
 
 # ------------------------------------------------------------------------------- code
@@ -489,7 +534,10 @@ def seeded_data(seed: int | None = None, *, rng=None, prefix=None):
 
     from hypothesis.internal.conjecture.data import ConjectureData
 
-    return ConjectureData(random=rng if rng is not None else Random(seed), prefix=prefix, provider=SeededProvider)
+    # No prefix is spelled by leaving the argument out: Hypothesis's default for it is None in
+    # 6.170.14 and () in 6.177.1, which takes len() of it, so passing None there is a TypeError.
+    replay = {} if prefix is None else {"prefix": prefix}
+    return ConjectureData(random=rng if rng is not None else Random(seed), provider=SeededProvider, **replay)
 
 
 def draw(strategy: st.SearchStrategy, seed: int = 0):
