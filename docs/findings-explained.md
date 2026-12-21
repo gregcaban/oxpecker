@@ -47,7 +47,7 @@ difference). §5.7 has the example.
 
 ## 2. The map
 
-Sixty-two entries (60 reproducers, two of them symptoms of one cause, plus the two seeds,
+Sixty-three entries (61 reproducers, two of them symptoms of one cause, plus the two seeds,
 the continuation difference and the soft record), grouped by the part of Rhino that is wrong.
 "Right" names the mode that follows the spec; "both wrong" means neither does.
 
@@ -69,7 +69,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
 | 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator`; through a `yield*`, an `InternalError` no `catch` sees | compiled |
 | 5.15 Numeric keys in object patterns | a fractional or large key is cut to an int; a numeric key is not left out of the rest element (master). No reproducer file: the modes agree | neither |
-| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype | compiled; interpreted; neither; neither |
+| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype, a Symbol as the computed key of an object pattern with a rest element | compiled; interpreted; neither; neither; compiled |
 
 ## 3. Compiled mode's integer typing
 
@@ -779,8 +779,8 @@ On 1.9.2 and on master `4c3d79b`; engine262 agrees with compiled code. Two signa
 
 ### 5.14 Master only
 
-Four findings of the December campaigns that 1.9.2 does not have (their files carry
-`oxpecker-expect[1.9.2]: equal`). A third first filed here, a compiled generator whose
+Five findings of the December campaigns that 1.9.2 does not have (their files carry
+`oxpecker-expect[1.9.2]: equal`); a sixth master-only one, a compiled crash, is the last row of §5.3. A third first filed here, a compiled generator whose
 `finally` does not find the generator's parameter, is in 1.9.2 as well and is in §5.4.
 
 **Top-level `this` under continuations.**
@@ -847,6 +847,18 @@ handler at all. The interpreter restores it in a `finally` (`InterpreterV2`) and
 `exitFrame`. A strict function that catches its own exception, one that returns, a class
 method and a generator agree. One signature of the campaign of 2026-12-07.
 
+**A Symbol as the computed key of an object pattern with a rest element.**
+`master-interpreted-object-rest-symbol-computed-key-typeerror.js`: `let {[s]: v, ...o} = src`
+with `s` a Symbol throws `TypeError: The object is not a string` in the interpreter and runs
+in compiled code, which engine262 agrees with. Without the rest element both modes read the
+property. The rest operation is given the keys to leave out; the interpreter's instruction
+turns each computed one into a string first (`Interpreter.DoObjectRest` calls
+`ScriptRuntime.toString` on it), which a Symbol refuses, while compiled code passes the key as
+it is to `ScriptRuntime.doObjectRest`, which has a case for a Symbol. It is the third fault in
+the same forty lines of Rhino: the compiled crash on a number-typed key (§5.3) and the numeric
+literal key that stays in the rest object (§5.15) are the other two. Found by the 27-minute
+campaign of 2026-12-21, the first with computed keys drawn in patterns.
+
 ### 5.15 Numeric keys in object patterns (both modes)
 
 Two findings with no file under `tests/regressions/`, because the two modes agree and a
@@ -889,6 +901,7 @@ is, so the property that was taken out by name is in the rest object as well.
 | `oxpecker fuzz` on master, 27-minute campaigns with the new generators, 2026-12-04 and 07 | 5.5 `padStart`, 5.12; triaged later: 5.8 third form, 5.13 second form, 5.14 strictness and the Java map iterator prototype |
 | `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
 | `oxpecker gen --run` on master, 300 programs the day parameter patterns were first drawn, 2026-12-20 | 5.3 computed key with a rest element; 5.15, read off the parser while reducing it |
+| `oxpecker fuzz` on master, 27-minute campaigns with parameter patterns and the compiled-code constructs, 2026-12-21 | 5.14 Symbol computed key with a rest element. The other signatures are not triaged: 36 of the 71 hard records of the first and 67 of the 102 of the second are the crash of 5.3's last row, one signature per generated method name |
 
 Everything still under `tests/findings/` maps to a family above:
 
