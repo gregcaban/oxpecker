@@ -429,11 +429,16 @@ def test_findings_are_shrunk_and_recorded_in_their_own_process(tmp_path: Path):
     with HarnessClient(quiet=True, coverage=True) as client:
         if not client.info().get("coverage"):
             pytest.skip("coverage agent not attached")
-        summary = fuzz(corpus_dir=tmp_path / "corpus", options=GenOptions(), iterations=120, seed=2, client=client,
+        # Programs of the continuations family (and the values they need): a captured continuation is
+        # unsupported in compiled code, a hard verdict by design, so the loop meets findings whatever it
+        # draws. With every family, which parents are picked depends on the runs' times, and one run in
+        # about fifteen on 1.9.2 met no hard verdict in 240 programs (2026-12-21).
+        options = GenOptions(families=frozenset({"continuations", "values"}))
+        summary = fuzz(corpus_dir=tmp_path / "corpus", options=options, iterations=120, seed=2, client=client,
                        findings_dir=out, known=set(), shrink_budget=10, source_shrink_budget=20, quiet=True,
                        shrink_process=True)
     stats = summary["stats"]
-    found = stats["new-findings"]
+    found = stats.get("new-findings", 0)
     assert summary["runs"] == 120 and found > 0                     # nothing known: the first hard verdicts are new
     assert stats.get("findings-unshrunk", 0) < found
     reproducers = sorted(out.glob("hard-*.js"))

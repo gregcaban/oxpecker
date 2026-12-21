@@ -260,7 +260,7 @@ def line_coverage(exec_file: Path, cls: str, target: str | None = None) -> dict[
     (1 never run, 2 run, 3 run in part: some of its branches). Lines without code are absent."""
     from . import targets
     jar = targets.jar(target or targets.current())
-    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    java = targets.java()
     proc = subprocess.run([java, "-cp", str(jar), str(METHOD_TOOL), "--lines", str(exec_file), rhino_class(cls)],
                           capture_output=True, text=True)
     if proc.returncode:
