@@ -1,51 +1,66 @@
 // [builtin_object_instance]
-const o1 = new Object();
-// [builtin_function]
-var f3 = parseFloat;
+var o1 = new Object();
+// [float]
+const n4 = 2.2250738585072014e-308;
 // [boolean]
-var b5 = false;
-// [string]
-let s6 = "ã\u0015\u0007";
-__probe("step", s6, b5, f3, o1);
-// [update]
-var n7 = 0o400000000000000000;
-n7 ^= 0o400000000000000000;
-__probe("step", n7, s6, b5, f3, o1);
-// [trivial_function]
-var f8 = function () {
-    return b5;
+let b5 = false;
+var b6 = false;
+__probe("step", b6, b5, n4, o1);
+// [super_property_assignment]
+var o8 = {
+    __proto__: o1,
+    m() {
+        super[1] = b5;
+    },
 };
-__probe("step", f8, n7, s6, b5, f3, o1);
-function f9(p10, p11, p12, p13) {
-    let n14 = s6 & f3;
-    let n16 = 0;
-    while ((() => {
-        let b18 = n16 < 5;
-    return b18;
-})()) {
-        var f20 = function (p21, p22, ...p23) {
-            let b24 = delete p23.length;
-            var n25 = f3(s6);
-            return p12;
-        };
-        f20(2.2250738585072014e-308, f20);
-        [1, 9, 256, 7, 3, 2147483648, 1, 7];
-        n16++;
-    }
-    var n29 = 0;
-    var n30 = n29;
-    return b5;
+var s9 = "m";
+var v10 = o8[s9]();
+__probe("step", v10, s9, o8, b6, b5, n4);
+// [prototype_overwrite]
+var f11 = Object;
+let o12 = new f11();
+o8.__proto__ = o12;
+__probe("step", o12, f11, v10, s9, o8, b6);
+// [typed_array]
+var o16 = new Uint32Array(52);
+__probe("step", o16, o12, f11, v10, s9, o8);
+// [for_of_loop]
+for (var i17 of v10) {
 }
-for (let i31 = 0; i31 < 10; i31++) {
-    let n33 = 7;
-    if (i31 == n33) {
-        let f36 = Float32Array;
-        const n37 = 37;
-        var o38 = new f36(n37);
-        (b5 ? s6 : s6) + s6;
-        let s41 = typeof n7;
-        s41 === "bigint";
-    }
-    f9(s6, s6, f3, s6);
+__probe("step", o16, o12, f11, v10, s9, o8);
+// [prototype_overwrite]
+let f19 = Object;
+f19.setPrototypeOf(o12, o8);
+__probe("step", f19, o16, o12, f11, v10, s9);
+// [computed_super_property]
+var o23 = {
+    __proto__: o1,
+    m() {
+        super[o1];
+    },
+};
+let v25 = o23["m"]();
+__probe("step", v25, o23, f19, o16, o12, f11);
+function f26(p27, p28) {
+    var o30 = {
+        __proto__: o23,
+        m() {
+            super.foo ^= 0o400000000000000000;
+        },
+    };
+    let s31 = "m";
+    var v32 = o30[s31]();
+    o1[0] %= 0o400000000000000000;
+    const n33 = 0;
+    var n34 = n33;
+    return Uint32Array;
 }
-__probe("end", f9, f8, n7, s6, b5, f3);
+for (let i35 = 0; i35 < 100; i35++) {
+    if ((i35 % 2) == 0) {
+        let v42 = v10.__proto__;
+        o1[b6];
+        o16[0x27d] >>= 0o400000000000000000;
+    }
+    f26(0o400000000000000000, s9);
+}
+__probe("end", f26, v25, o23, f19, o16, o12);

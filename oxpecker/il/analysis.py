@@ -780,7 +780,7 @@ class Typer:
             group = self._literals.pop()
             out(Type.object(group, frozenset(self.literal_props[group])))
         elif isinstance(op, O.CreateArray):
-            el = NOTHING
+            el = UNDEFINED if op.holes else NOTHING           # a hole reads as undefined
             for x in ins:
                 el = el.join(x)
             out(Type.array(None if el.is_nothing else el))
@@ -789,7 +789,7 @@ class Typer:
         elif isinstance(op, O.CreateFloatArray):
             out(Type.array(FLOAT))
         elif isinstance(op, O.CreateArrayWithSpread):
-            el = NOTHING
+            el = UNDEFINED if op.holes else NOTHING
             for x, spread in zip(ins, op.spreads):
                 el = el.join((x.element or ANY) if spread else x)
             out(Type.array(None if el.is_nothing or el == ANY else el))
@@ -804,7 +804,7 @@ class Typer:
             if ins[0].Is(OBJECT) or ins[0].Is(FUNCTION):
                 b.set(instr.input(0), ins[0].with_prop(op.key))
             out(NUMERIC)
-        elif isinstance(op, (O.IncrementElement, O.IncrementComputedProperty, O.IncrementSuperProperty)):
+        elif isinstance(op, (O.IncrementElement, O.IncrementComputedProperty, O.IncrementSuperProperty, O.IncrementConst)):
             out(NUMERIC)
         elif isinstance(op, O.CallTaggedTemplate):
             out(calls(ins[0]))
@@ -1143,6 +1143,8 @@ def verify(code: Sequence[Instruction], *, strict: bool = False,
         for k, v in enumerate(instr.inputs):
             if reassigns(op, k) and an.storage.get(v, Storage.TEMP) in NOT_ASSIGNABLE:
                 raise InvalidProgram("assignment", f"v{v} ({an.storage.get(v, Storage.TEMP).name}) is not assignable", i)
+            if k == 0 and isinstance(op, (O.AssignConst, O.IncrementConst)) and an.storage.get(v, Storage.TEMP) not in CONST_STORAGE:
+                raise InvalidProgram("assignment", f"v{v} ({an.storage.get(v, Storage.TEMP).name}) is not a const", i)
             if an.storage.get(v) is Storage.LABEL and not isinstance(op, (O.LoopBreak, O.LoopContinue, O.BlockBreak)):
                 raise InvalidProgram("label", f"label v{v} used as a value", i)
         if isinstance(op, (O.LoopBreak, O.LoopContinue, O.BlockBreak)) and instr.inputs:

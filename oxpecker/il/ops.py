@@ -687,12 +687,35 @@ class EndObjectLiteral(Operation):                  # 617: defines the object
 
 
 # ------------------------------------------------------------------------------- arrays, templates
+def _check_holes(holes: tuple[int, ...], elements: int) -> None:
+    """Holes are slot numbers of the literal, holes and elements counted together."""
+    if tuple(sorted(set(holes))) != holes or any(not 0 <= h < elements + len(holes) for h in holes):
+        raise ValueError("holes: sorted slot numbers within the literal")
+
+
+def array_slots(holes: tuple[int, ...], elements: int) -> list[int | None]:
+    """The literal's slots in order: the number of the element that fills it, or None for a hole."""
+    slots: list[int | None] = []
+    k = 0
+    for slot in range(elements + len(holes)):
+        if slot in holes:
+            slots.append(None)
+        else:
+            slots.append(k)
+            k += 1
+    return slots
+
+
 @dataclass(frozen=True)
 class CreateArray(Operation):                       # 1010
     num_elements: int = 0
+    holes: tuple[int, ...] = ()                     # oxpecker's own: the slots of the literal left empty, `[a, , b]`
     num_outputs = 1
     first_variadic = 0
     attrs = Attr.VARIADIC
+
+    def __post_init__(self) -> None:
+        _check_holes(self.holes, self.num_elements)
 
     def inputs(self) -> int:
         return self.num_elements
@@ -715,9 +738,13 @@ class CreateFloatArray(Operation):                  # 1035
 @dataclass(frozen=True)
 class CreateArrayWithSpread(Operation):             # 1046
     spreads: tuple[bool, ...]
+    holes: tuple[int, ...] = ()                     # as CreateArray's: `[a, , ...b]`
     num_outputs = 1
     first_variadic = 0
     attrs = Attr.VARIADIC | Attr.MUTABLE
+
+    def __post_init__(self) -> None:
+        _check_holes(self.holes, len(self.spreads))
 
     def inputs(self) -> int:
         return len(self.spreads)
@@ -1184,6 +1211,27 @@ class Update(Operation):                            # 2084: `target op= value`; 
     op: BinaryOperator
     num_inputs = 2
     attrs = Attr.MUTABLE
+
+
+# oxpecker's own. Reassign, Update and the unary updates may not name a `const` (the verifier holds
+# that: a generator that reassigns picks an assignable variable). An assignment to a const is a
+# TypeError when it runs, raised by code each mode generates for itself (BodyCodegen.visitSetVar and
+# visitIncDec on a const declaration, Interpreter's DoSetConstVar: none ran in the campaigns before
+# these existed), so it has operations that must name one.
+@dataclass(frozen=True)
+class AssignConst(Operation):                       # `c = value`, or `c op= value` with an operator
+    op: BinaryOperator | None = None
+    num_inputs = 2
+
+
+@dataclass(frozen=True)
+class IncrementConst(Operation):                    # `c++`, `--c`, ...
+    op: UnaryOperator
+    num_inputs = 1
+    num_outputs = 1
+
+    def __post_init__(self) -> None:
+        _check_increment(self.op)
 
 
 @dataclass(frozen=True)

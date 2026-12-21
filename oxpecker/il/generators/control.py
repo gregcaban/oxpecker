@@ -15,7 +15,7 @@ from ..builder import Builder
 from ..environment import Builtins
 from ..ops import BinaryOperator, Comparator, Context, DeclarationKind, ForEachKind, UnaryOperator
 from ..program import Var
-from ..strategies import generator, maybe, nested, pick, variable
+from ..strategies import generator, maybe, nested, pick, syntax_ok, variable
 from ..types import ANY, BOOLEAN, OBJECT, Type
 
 LOOP_DECLARATIONS = st.sampled_from((DeclarationKind.VAR, DeclarationKind.LET))   # a for-header variable is reassigned by the afterthought
@@ -239,7 +239,8 @@ def with_statement(draw, b: Builder, obj: Var) -> None:
 @generator("eval", family="control", weight=3, block=True, toggle="eval", source="CodeGenerators.swift:3323")
 @st.composite
 def eval_(draw, b: Builder) -> Var:
-    """A generated program lifted to a string and evaluated with direct `eval`."""
+    """A generated program lifted to a string and evaluated with direct `eval`, sometimes through
+    an optional call (`eval?.(code)`, which Rhino compiles as a call of its own kind)."""
     with b.code_string() as cs:
         draw(nested(b, lo=1))
-    return b.call_function(b.builtin(Builtins.EVAL), [cs.result])
+    return b.call_function(b.builtin(Builtins.EVAL), [cs.result], optional=syntax_ok("optional-chaining") and draw(maybe(0.25)))

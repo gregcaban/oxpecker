@@ -226,6 +226,9 @@ def test_lineages_shrink_to_the_needed_step():
             raise Needed
 
     shrink._hypothesis_internal_database_key = key
+    # Seeded as fuzz.Shrinker seeds its runs: Hypothesis draws a seed at random otherwise, and one run
+    # in some dozens stopped at two steps (CI, 2026-12-20). Not hypothesis.seed(): it turns the database off.
+    shrink._hypothesis_internal_use_seed = 0
     with pytest.raises(Needed):
         shrink()
     minimal = seen[-1]                      # Hypothesis re-runs the minimal failing example last

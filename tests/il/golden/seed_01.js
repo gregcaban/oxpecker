@@ -1,54 +1,88 @@
 // [symbol]
-var s1 = "length";
+const s1 = "length";
 // [array]
 Symbol(s1);
-var arr3 = [];
+const arr3 = [];
 // [integer]
-var n4 = 9007199254740991;
+let n4 = 9007199254740991;
 // [builtin_object_instance]
-let o6 = new Date();
-__probe("step", o6, n4, arr3, s1);
+var f5 = Date;
+var o6 = new f5();
+// [integer]
+var n7 = 934;
+__probe("step", n7, o6, f5, n4, arr3, s1);
 // [unary]
-let n8 = 934;
-n8--;
-__probe("step", n8, o6, n4, arr3, s1);
+let n8 = n7;
+var n9 = n8--;
+__probe("step", n8, n7, o6, f5, n4, arr3);
 // [special_number]
-var n10 = Infinity;
-__probe("step", n10, n8, o6, n4, arr3, s1);
+let n10 = Infinity;
+__probe("step", n10, n9, n8, n7, o6, f5);
 // [regexp_tree]
-let o11 = /(?<=\S|(?!\u0130\s.(?!\wb)|\S|\S+\S(?!(?:)|\w(?:).\$)1))|a{2,}[^\u0000-\u007F\-[\d]\u2028[\s$\D\S]|[\uD800-\uDFFF\-K\D]/gi;
-// [regexp_exec]
-const v13 = o11.exec("\nK0K ");
-var v14 = v13;
-let v15 = v14?.length;
-var v16 = v15;
-let v17 = v14?.index;
-var v18 = v17;
-var v20 = v14?.groups?.g1;
-var v21 = v20;
-__probe("step", v21, v20, v18, v17, v16, v15);
-function f22(p23 = s1, p24, {message: p25 = n8, f: {foo: {__proto__: p26 = arr3, b: p27, then: p28} = o6, then: p29, value: p30} = o6} = o11, p31) {
-    arr3.valueOf;
-    const o33 = /(?=a)/;
-    return v20;
+let o12 = /a/g;
+// [regexp_constructor]
+let o14 = new RegExp(o12, "");
+__probe("step", o14, o12, n10, n9, n8, n7);
+function f15(p16, p17, p18, p19 = f5) {
+    let v20 = n4 + p16;
+    new Int32Array(17);
+    Symbol.bind(o6, o14, Int32Array);
+    return f5;
 }
-for (let i34 = 0; i34 < 100; i34++) {
-    f22("\nK0K ", "\nK0K ", v17, f22);
+for (let i25 = 0; i25 < 100; i25++) {
+    f15(arr3, RegExp, arr3, n9);
 }
-__probe("warm", f22, v21, v20, v18, v17, v16);
-// [element_assignment]
-o11[9] = Symbol;
-__probe("step", f22, v21, v20, v18, v17, v16);
-// [typed_array]
-const f37 = BigUint64Array;
-var o39 = new f37(35);
-__probe("step", o39, f37, f22, v21, v20, v18);
+__probe("warm", f15, o14, o12, n10, n9, n8);
+// [number_computation]
+var n30 = 7 | 7;
+const n31 = Math.max(n30, n30);
+__probe("step", n31, n30, f15, o14, o12, n10);
+// [element_retrieval]
+var v32 = o14[3];
+__probe("step", v32, n31, n30, f15, o14, o12);
+// [callsite_relink]
+var f33 = function (p34, p35) {
+    return p34 | p35;
+};
+let arr37 = [];
+let arr38 = arr37;
+for (let i39 = 0; i39 < 5; i39++) {
+    const v41 = f33(o14, i39);
+    var n42 = arr38.push(v41);
+}
+const v44 = f33(v32, 255);
+arr38.push(v44);
+let v46 = f33(o14, v32);
+arr38.push(v46);
+__probe("step", v46, v44, arr38, arr37, f33, v32);
+// [try_catch]
+try {
+} catch (e48) {
+    var o51 = { x: 1000 };
+    var f52 = function (p53) {
+        return p53.x + 1;
+    };
+    let arr57 = [];
+    let arr58 = arr57;
+    for (let i59 = 0; i59 < 3; i59++) {
+        var v61 = f52(o51);
+        arr58.push(v61);
+    }
+    var o63 = { x: s1 };
+    let f64 = Object;
+    f64.setPrototypeOf(o51, o63);
+    var b66 = delete o51.x;
+    const v67 = f52(o51);
+    const n68 = arr58.push(v67);
+    let s70 = typeof e48;
+}
+__probe("step", v46, v44, arr38, arr37, f33, v32);
 // [binary]
-const v40 = v18 ?? f37;
-__probe("step", v40, o39, f37, f22, v21, v20);
-// [regexp_properties]
-let v41 = o11.dotAll;
-var v42 = v41;
-__probe("step", v42, v41, v40, o39, f37, f22);
-const v43 = f22("\nK0K ", "\nK0K ", o39, Symbol);
-__probe("changed", v43, v42, v41, v40, o39, f37);
+const n71 = n4 >> n30;
+__probe("step", n71, v46, v44, arr38, arr37, f33);
+// [eval]
+var s72 = "arr3[v32];\n";
+var v75 = eval(s72);
+__probe("step", v75, s72, n71, v46, v44, arr38);
+const f76 = f15(v32, f33, arr3, o12);
+__probe("changed", f76, v75, s72, n71, v46, v44);

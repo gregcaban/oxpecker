@@ -2,63 +2,41 @@
 const v1 = undefined;
 var n2 = v1 ** 0.5;
 __probe("step", v1);
-// [chained_reassignments]
-let n3 = 0.5;
-__probe("step", n3, n2, v1);
 // [binary]
-var n4 = v1 | 0.5;
-__probe("step", n4, n3, n2, v1);
-var v5 = n4 || v1;
-__probe("step", v5, n4, n3, n2, v1);
-// [trivial_function]
-var f6 = function () {
-    return n4;
-};
-__probe("step", f6, v5, n4, n3, n2, v1);
-// [builtin_object_instance]
-var f7 = Date;
-const o8 = new f7();
-// [method_call]
-let n9 = o8.getFullYear();
-__probe("step", n9, o8, f7, f6, v5, n4);
-// [reassignment]
-n3 = 0.5;
-__probe("step", n9, o8, f7, f6, v5, n4);
-function f10({prototype: p11 = f6, x: p12, e: p13 = f6}, p14 = o8) {
-    return f7;
-}
-function f16(p17, {valueOf: p18, then: p19}) {
-    var f20 = function (p21, p22) {
-        p21(v5);
-        var v24 = p22(o8);
-    };
-    let o26 = new Promise(f20);
-    var o27 = o26;
-    var f29 = function (p30, p31) {
-        return p30;
-    };
-    const arr33 = [o27, v5];
-    const o35 = Map.groupBy(arr33, f29);
-    const s36 = "-0";
-    var n37 = 10;
-    try {
-        let s38 = n2.toExponential(n37);
-        var s39 = s38;
-    } catch (e40) {
-        __probe("catch", e40, n37, s36, o35, arr33, f29);
+let n3 = 0.5 ^ 0.5;
+__probe("step", n3, n2, v1);
+// [regexp_tree]
+let o4 = /\u{1F600}(?:(?!..\u017F\\|\w\P{Z}\.|\SZ))\t/gu;
+__probe("step", o4, n3, n2, v1);
+function f5(p6) {
+    for (var i7 in o4) {
+        const n9 = 0x1fffffffffffff;
+        var o12 = {
+            __proto__: o4,
+            m() {
+                var v11 = super.toString(n2, o4);
+            },
+        };
+        const s13 = "m";
+        o12[s13]();
     }
-    return Map;
+    let f15 = Boolean;
+    o4.valueOf = f15;
+    --p6;
+    return f15;
 }
-for (let i41 = 0; i41 < 100; i41++) {
-    f10(o8, o8);
+function f17(p18, ...p19) {
+    const o20 = globalThis;
+    return 0.5;
 }
-for (let i44 = 0; i44 < 10; i44++) {
-    const s46 = "\\";
-    f16(s46, o8);
+for (let i21 = 0; i21 < 10; i21++) {
+    let f23 = f5(v1);
 }
-__probe("warm", f16, f10, n9, o8, f7, f6);
-// [string]
-const s48 = "VÃÆÌ򻹏ã";
-f16(s48, o8);
-const f50 = f10(o8, o8);
-__probe("end", f50, s48, f16, f10, n9, o8);
+for (let i24 = 0; i24 < 100; i24++) {
+    var arr26 = [f5];
+    var n27 = f17(arr26, arr26, arr26, arr26);
+}
+__probe("warm", f17, f5, o4, n3, n2, v1);
+f17([f5, v1]);
+var f30 = f5(0.5);
+__probe("end", f30, f17, f5, o4, n3, n2);

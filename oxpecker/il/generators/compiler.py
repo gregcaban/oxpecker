@@ -12,9 +12,10 @@ from hypothesis import strategies as st
 
 from ..builder import Builder
 from ..environment import INTERESTING_FLOATS, INTERESTING_INTEGERS, INTERESTING_STRINGS, Builtins, Keys, Methods
-from ..ops import BinaryOperator, Comparator, Lift, LoadFloat, LoadInteger, Parameters, PropertyFlag, PropertyType, Radix, UnaryOperator
+from ..ops import (INCREMENTS, BinaryOperator, Comparator, DeclarationKind, Lift, LoadFloat, LoadInteger, Parameters, PropertyFlag,
+                   PropertyType, Radix, UnaryOperator)
 from ..program import Var
-from ..strategies import assignable, declaration_kinds, generator, maybe, nested, pick, variable
+from ..strategies import assignable, declaration_kinds, generator, maybe, nested, pick, syntax_ok, variable
 from ..types import BIGINT, FUNCTION, NUMBER, OBJECT, STRING, UNDEFINED, Type
 
 INT32_BOUNDARIES = (2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 30, 65536, 0)
@@ -157,6 +158,105 @@ def direct_call_arity(draw, b: Builder) -> None:
             b.do_return(draw(st.sampled_from(RETURN_FORMS))(b, p2, q2))
         b.reassign(f, g)
         b.call_method(acc, Methods.ARRAY_PUSH, [b.call_function(caller, [])])
+
+
+# What a direct-call target does with a parameter it also uses as a number. Rhino passes such a
+# target its numbers unboxed, beside a marker in the parameter's own register (BodyCodegen:
+# varIsDirectCallParameter, dcpLoadAsObject), and has code of its own for each of these on such a
+# parameter: `typeof p` (visitTypeofname), `p == 3` and `p != 3` in a condition (visitIfJumpEqOp),
+# `p++` and `--p` (visitIncDec), an assignment to it (visitSetVar).
+PARAMETER_STEPS: tuple[Callable[[Builder, Var, Var, Var, int], None], ...] = (
+    lambda b, p, q, r, k: b.reassign(r, b.typeof(p)),
+    lambda b, p, q, r, k: _when(b, b.compare(p, b.load_int(k), Comparator.EQUAL), r, q),
+    lambda b, p, q, r, k: _when(b, b.compare(q, b.load_int(k), Comparator.NOT_EQUAL), r, p),
+    lambda b, p, q, r, k: b.reassign(r, b.unary(UnaryOperator.POST_INC, p)),
+    lambda b, p, q, r, k: b.reassign(r, b.unary(UnaryOperator.PRE_DEC, q)),
+    lambda b, p, q, r, k: b.unary(UnaryOperator.PRE_INC, p),
+    lambda b, p, q, r, k: b.reassign(p, b.binary(q, b.load_int(k), BinaryOperator.ADD)),
+    lambda b, p, q, r, k: b.update(q, p, BinaryOperator.SUB),
+    lambda b, p, q, r, k: b.reassign(q, b.typeof(q)),
+)
+NUMBER_CONTEXTS = (BinaryOperator.SUB, BinaryOperator.MUL, BinaryOperator.DIV, BinaryOperator.MOD)
+
+
+def _when(b: Builder, cond: Var, target: Var, value: Var) -> None:
+    with b.if_(cond):
+        b.reassign(target, value)
+
+
+@generator("direct_call_number_parameter", family="compiler-targeted", weight=4, block=True)
+@st.composite
+def direct_call_number_parameter(draw, b: Builder) -> None:
+    """A direct-call target that uses its parameters as numbers and also asks one's type, compares
+    it with a literal in a condition, increments it or assigns it; called directly with integers,
+    doubles and a value that is not a number, and once not directly."""
+    with b.plain_function(Parameters(2), named=True, types=(NUMBER, NUMBER)) as (f, (p, q)):
+        r = b.declare(b.binary(p, q, draw(st.sampled_from(NUMBER_CONTEXTS))), DeclarationKind.VAR)
+        for step in draw(st.lists(st.sampled_from(PARAMETER_STEPS), min_size=1, max_size=3, unique=True)):
+            step(b, p, q, r, draw(st.sampled_from(SMALL_INTS)))
+        b.do_return(b.create_array([p, q, r]))
+    acc = b.declare(b.create_array([]))
+    with b.plain_function(Parameters(1), named=True) as (caller, (x,)):
+        b.do_return(b.call_function(f, [x, b.load_int(draw(st.sampled_from(SMALL_INTS)))]))
+    for arg in (b.load_int(draw(st.sampled_from(SMALL_INTS))), b.load_float(draw(st.sampled_from(INTERESTING_FLOATS))),
+                draw(perturbing_value(b))):
+        guarded_call(b, caller, [arg], acc)
+    guarded_call(b, f, [b.load_int(draw(st.sampled_from(INT32_BOUNDARIES)))], acc)
+
+
+CONST_INITS: tuple[Callable[[Builder, Var, int], Var], ...] = (
+    lambda b, p, k: b.load_int(k),
+    lambda b, p, k: b.binary(p, b.load_int(k), BinaryOperator.MUL),
+    lambda b, p, k: b.load_float(k + 0.5),
+    lambda b, p, k: b.load_string(pick_string(k)),
+    lambda b, p, k: p,
+)
+
+
+def pick_string(k: int) -> str:
+    return INTERESTING_STRINGS[k % len(INTERESTING_STRINGS)]
+
+
+@st.composite
+def const_write(draw, b: Builder, c: Var, value: Var) -> None:
+    """One assignment to the const `c`: plain, compound, or an increment (as a statement or for its value)."""
+    kind = draw(st.integers(0, 3))
+    if kind == 0:
+        b.assign_const(c, value)
+    elif kind == 1:
+        b.assign_const(c, value, draw(st.sampled_from((BinaryOperator.ADD, BinaryOperator.SUB, BinaryOperator.MUL, BinaryOperator.BIT_OR))))
+    elif kind == 2:
+        b.increment_const(c, draw(st.sampled_from(sorted(INCREMENTS, key=lambda u: u.value))))
+    else:
+        b.declare(b.increment_const(c, draw(st.sampled_from(sorted(INCREMENTS, key=lambda u: u.value)))))
+
+
+@generator("const_assignment", family="compiler-targeted", weight=4, block=True, toggle="let", syntax="const")
+@st.composite
+def const_assignment(draw, b: Builder) -> None:
+    """An assignment to a `const`: a TypeError when it runs, raised by code the compiler and the
+    interpreter each generate for the statement. Inside a function, where the const is a local in
+    a register (number-typed when it only ever holds one), with the error caught at the call; and
+    sometimes at the top level, in a try."""
+    acc = b.declare(b.create_array([]))
+    k = draw(st.sampled_from(SMALL_INTS))
+    with b.plain_function(Parameters(1), types=(NUMBER,)) as (f, (p,)):
+        c = b.declare(draw(st.sampled_from(CONST_INITS))(b, p, k), DeclarationKind.CONST)
+        n = b.declare(b.binary(p, b.load_int(1), BinaryOperator.ADD), DeclarationKind.VAR)
+        if draw(maybe(0.3)):                                  # the write is not reached on every call
+            with b.if_(b.compare(p, b.load_int(k), Comparator.LESS)):
+                draw(const_write(b, c, n))
+        else:
+            draw(const_write(b, c, n))
+        b.do_return(b.binary(c, n, BinaryOperator.ADD))
+    guarded_call(b, f, [b.load_int(draw(st.sampled_from(SMALL_INTS)))], acc)
+    guarded_call(b, f, [b.load_float(draw(st.sampled_from(INTERESTING_FLOATS)))], acc)
+    if draw(maybe(0.4)):
+        top = b.declare(b.load_int(k), DeclarationKind.CONST)
+        with b.try_() as t:
+            draw(const_write(b, top, acc))
+            with t.catch() as e:
+                b.call_method(acc, Methods.ARRAY_PUSH, [b.get_property(e, Keys.NAME)])
 
 
 SITE_FORMS: tuple[Callable[[Builder, Var, Var], Var], ...] = (

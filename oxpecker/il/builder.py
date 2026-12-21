@@ -369,6 +369,14 @@ class Builder:
     def update(self, target: Var, value: Var, op: O.BinaryOperator) -> None:
         self.emit(O.Update(op), [target, value])
 
+    def assign_const(self, target: Var, value: Var, op: O.BinaryOperator | None = None) -> None:
+        """`c = value` or `c op= value` on a const: a TypeError when it runs."""
+        self.emit(O.AssignConst(op), [target, value])
+
+    def increment_const(self, target: Var, op: O.UnaryOperator) -> Var:
+        """`c++`, `--c`, ... on a const: a TypeError when it runs."""
+        return self.emit(O.IncrementConst(op), [target]).output
+
     # ------------------------------------------------------------------ properties
     def get_property(self, obj: Var, key: Key, *, optional: bool = False) -> Var:
         return self.emit(O.GetProperty(key, optional), [obj]).output
@@ -478,11 +486,12 @@ class Builder:
         self.emit(O.SetComputedSuperProperty(), [key, value])
 
     # ------------------------------------------------------------------ arrays, strings, destructuring
-    def create_array(self, elements: Sequence[Var] = ()) -> Var:
-        return self.emit(O.CreateArray(len(elements)), list(elements)).output
+    def create_array(self, elements: Sequence[Var] = (), holes: Sequence[int] = ()) -> Var:
+        """`[a, b]`; `holes` are the slots of the literal left empty: `[a, , b]` is holes=(1,)."""
+        return self.emit(O.CreateArray(len(elements), tuple(holes)), list(elements)).output
 
-    def create_array_spread(self, elements: Sequence[Var], spreads: Sequence[bool]) -> Var:
-        return self.emit(O.CreateArrayWithSpread(tuple(spreads)), list(elements)).output
+    def create_array_spread(self, elements: Sequence[Var], spreads: Sequence[bool], holes: Sequence[int] = ()) -> Var:
+        return self.emit(O.CreateArrayWithSpread(tuple(spreads), tuple(holes)), list(elements)).output
 
     def create_int_array(self, values: Sequence[int]) -> Var:
         return self.emit(O.CreateIntArray(tuple(values))).output
