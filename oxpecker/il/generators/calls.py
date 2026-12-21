@@ -11,34 +11,58 @@ from hypothesis import strategies as st
 
 from ..builder import Builder
 from ..environment import methods_of, receiver_group
-from ..ops import Context, Declare, LoadBuiltin, Parameters
+from ..ops import ArrayPattern, Context, Declare, LoadBuiltin, Parameters
 from ..program import Var
-from ..strategies import arguments_for, generator, maybe, method_arguments, nested, pick, syntax_ok, variable
+from ..strategies import arguments_for, binding_pattern, generator, known, maybe, method_arguments, nested, pick, syntax_ok, variable
 from ..types import ANY, ARRAY, BIGINT, BOOLEAN, FUNCTION, NUMBER, OBJECT, STRING, SYMBOL, Type
 
 
 @st.composite
-def parameters(draw, b: Builder, simple: bool = False, arrow: bool = False) -> tuple[Parameters, list[Type]]:
-    """A parameter list sized by the visible variables, with a rest parameter sometimes
-    (ProgramBuilder.swift:635-701) and types drawn from what is visible. `simple` forbids the
-    rest parameter: a function with a "use strict" directive must have a simple parameter list.
-    `arrow` asks the capability table separately: Rhino 1.9.2 parses `function (a, ...r)` but
-    not `(a, ...r) =>`."""
+def parameters(draw, b: Builder, simple: bool = False, arrow: bool = False) -> tuple[Parameters, list[Type], list[Var]]:
+    """A parameter list sized by the visible variables (ProgramBuilder.swift:635-701), its
+    parameters' types drawn from what is visible, and the inputs of the function's begin. Beyond
+    plain names: a rest parameter, default values (visible variables; a call may then leave the
+    last ones out) and destructuring patterns, with default values inside them and for the whole
+    parameter. `simple` forbids all of these: a function with a "use strict" directive must have a
+    simple parameter list. `arrow` asks the capability table separately: Rhino 1.9.2 parses
+    `function (a, ...r)` but not `(a, ...r) =>`."""
     n_visible = len(b.visible())
     count = 0 if n_visible <= 1 else draw(st.integers(1, 2)) if n_visible <= 5 else draw(st.integers(2, 4))
     rest_ok = syntax_ok("arrow-rest") if arrow else syntax_ok("rest-params")
     has_rest = count > 0 and not simple and rest_ok and draw(maybe(0.2))
     candidates = [NUMBER, STRING, OBJECT, FUNCTION, ARRAY]
     types = [ANY if draw(maybe(0.2)) else draw(st.sampled_from(candidates)) for _ in range(count)]
-    return Parameters(count, has_rest=has_rest), types
+    if simple or count == 0:
+        return Parameters(count, has_rest=has_rest), types, []
+    defaults_ok = n_visible > 0 and syntax_ok("arrow-default" if arrow else "default-params")
+    patterns_ok = "destructuring" in b.options.toggles and syntax_ok("arrow-destructure" if arrow else "param-destructure")
+    default_indices, patterns, inputs = [], [], []
+    for k in range(count - (1 if has_rest else 0)):
+        if patterns_ok and draw(maybe(0.08)):
+            # An object pattern takes any argument but null and undefined; an array pattern only an
+            # iterable, and a function is also called by whoever it is handed to. So mostly object
+            # patterns, mostly with a default for the whole parameter, and an array pattern only with one.
+            whole_ok = syntax_ok("arrow-destructure-default" if arrow else "param-destructure-default")
+            array = whole_ok and draw(maybe(0.1))
+            pattern, extra = draw(binding_pattern(b, array=array, extras=syntax_ok("param-pattern-default")))
+            patterns.append((k, pattern))
+            inputs.extend(extra)
+            types[k] = ARRAY if array else OBJECT
+            if whole_ok and (array or draw(maybe(0.7))):
+                default_indices.append(k)
+                inputs.append(draw(known(b, types[k])))
+        elif defaults_ok and draw(maybe(0.12)):
+            default_indices.append(k)
+            inputs.append(draw(variable(b, types[k])))
+    return Parameters(count, has_rest=has_rest, default_indices=tuple(default_indices), destructuring=tuple(patterns)), types, inputs
 
 
 @generator("plain_function", family="calls", weight=15, block=True, produces=FUNCTION, source="CodeGenerators.swift:1673")
 @st.composite
 def plain_function(draw, b: Builder) -> Var:
     """A function with drawn parameters and a generated body that returns a value; then a call."""
-    params, types = draw(parameters(b))
-    with b.plain_function(params, named=draw(maybe(0.5)), types=types) as (f, args):
+    params, types, defaults = draw(parameters(b))
+    with b.plain_function(params, named=draw(maybe(0.5)), types=types, defaults=defaults) as (f, args):
         draw(nested(b))
         if b.visible():
             b.do_return(pick(draw, b.visible()))
@@ -50,8 +74,8 @@ def plain_function(draw, b: Builder) -> Var:
 @st.composite
 def strict_function(draw, b: Builder) -> Var:
     """A strict-mode function with a generated body, then a call."""
-    params, types = draw(parameters(b, simple=True))
-    with b.plain_function(params, named=draw(maybe(0.5)), strict=True, types=types) as (f, args):
+    params, types, defaults = draw(parameters(b, simple=True))
+    with b.plain_function(params, named=draw(maybe(0.5)), strict=True, types=types, defaults=defaults) as (f, args):
         draw(nested(b))
         if b.visible():
             b.do_return(pick(draw, b.visible()))
@@ -63,8 +87,8 @@ def strict_function(draw, b: Builder) -> Var:
 @st.composite
 def arrow_function(draw, b: Builder) -> Var:
     """An arrow function with a generated body (no call: arrows are mostly used as arguments)."""
-    params, types = draw(parameters(b, arrow=True))
-    with b.arrow_function(params, types=types) as (f, args):
+    params, types, defaults = draw(parameters(b, arrow=True))
+    with b.arrow_function(params, types=types, defaults=defaults) as (f, args):
         draw(nested(b))
         if b.visible():
             b.do_return(pick(draw, b.visible()))
@@ -76,8 +100,8 @@ def arrow_function(draw, b: Builder) -> Var:
 @st.composite
 def generator_function(draw, b: Builder) -> Var:
     """A generator function yielding values, then called."""
-    params, types = draw(parameters(b))
-    with b.generator_function(params, named=draw(maybe(0.5)), types=types) as (f, args):
+    params, types, defaults = draw(parameters(b))
+    with b.generator_function(params, named=draw(maybe(0.5)), types=types, defaults=defaults) as (f, args):
         draw(nested(b))
         if draw(st.booleans()):
             b.yield_(draw(variable(b)))
@@ -197,8 +221,8 @@ def arguments_access(b: Builder) -> Var:
 @st.composite
 def function_with_arguments_access(draw, b: Builder) -> Var:
     """A function reading `arguments`, called with a drawn number of arguments."""
-    params, types = draw(parameters(b))
-    with b.plain_function(params, types=types) as (f, args):
+    params, types, defaults = draw(parameters(b))
+    with b.plain_function(params, types=types, defaults=defaults) as (f, args):
         a = b.arguments()
         draw(nested(b))
         b.do_return(pick(draw, b.visible()))

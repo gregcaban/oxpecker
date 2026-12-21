@@ -1375,7 +1375,21 @@
    "supported": true,
    "verdict": "equal"
   },
+  "arrow-default": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
   "arrow-destructure": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "arrow-destructure-default": {
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
@@ -1411,6 +1425,13 @@
    "verdict": "equal"
   },
   "binary-literal": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "catch-destructure": {
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
@@ -1474,6 +1495,13 @@
    "verdict": "equal"
   },
   "for-of": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "for-of-destructure": {
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
@@ -1613,12 +1641,68 @@
    "supported": true,
    "verdict": "equal"
   },
+  "optional-catch": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
   "optional-chaining": {
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
    "supported": true,
    "verdict": "equal"
+  },
+  "param-destructure": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "param-destructure-default": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "param-pattern-default": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "pattern-computed-key": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "pattern-default": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "pattern-member-target": {
+   "compiled": "ok",
+   "detail": "JAVA-TYPES: java types differ [java types: value Integer,Double vs Integer,Integer]",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "java-types"
+  },
+  "pattern-object-assign": {
+   "compiled": "ok",
+   "detail": "JAVA-TYPES: java types differ [java types: value Integer,Double vs Integer,Integer]",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "java-types"
   },
   "private-field": {
    "compiled": "syntax",

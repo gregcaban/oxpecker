@@ -1,49 +1,66 @@
 // [integer]
-var n0 = 4294967294;
+const n0 = 4294967294;
 // [symbol]
 var f1 = Symbol;
 const v2 = f1.toStringTag;
-// [bigint]
-let big5 = 65536n;
-// [try_finally]
-try {
-    [true, f1, "×Ö¸æQ9", true, n0];
-} finally {
-    let f7 = f1;
-    f7 = f1;
-    var o9 = {
-        m() {
-            super["×Ö¸æQ9"] = true;
-        },
-    };
-    const v11 = o9["m"]();
+// [while_loop]
+var n6 = 0;
+var n7 = n6;
+while ((() => {
+    var b9 = n7 < 0;
+    return b9;
+})()) {
+    n7++;
 }
-__probe("step", big5, v2, f1, n0);
-// [builtin_object_instance]
-var f12 = Date;
-var o13 = new f12();
-o13.setFullYear(n0);
-__probe("step", o13, f12, big5, v2, f1, n0);
-// [array_buffer]
-let n16 = 8;
-var o17 = new ArrayBuffer(n16);
-var o18 = o17;
-__probe("step", o18, o17, n16, o13, f12, big5);
-// [element_assignment]
-o18[0] = f1;
-__probe("step", o18, o17, n16, o13, f12, big5);
-// [super_property_assignment]
-var o20 = {
-    __proto__: o17,
-    m() {
-        super.then = ArrayBuffer;
-    },
-};
-o20["m"]();
-__probe("step", o20, o18, o17, n16, o13, f12);
-// [element_retrieval]
-const v23 = o20[5];
-__probe("step", v23, o20, o18, o17, n16, o13);
-// [element_update]
-o17[8] |= n0;
-__probe("step", v23, o20, o18, o17, n16, o13);
+__probe("step", n7, n6, v2, f1, n0);
+// [number_text]
+try {
+    var s15 = n6.toString(0);
+} catch (e16) {
+    __probe("catch", e16, n7, n6, v2, f1, n0);
+}
+__probe("step", n7, n6, v2, f1, n0);
+// [numeric_local_type_flip]
+function f17(p18, p19) {
+    const n20 = 2;
+    var n21 = n20;
+    var n22 = 255;
+    var n23 = n22;
+    const n24 = 0;
+    var n25 = n24;
+    const n27 = n25 < n25 ? n25 : n25;
+    n23 = n27;
+    const n28 = p19 + n23;
+    n21 = n28;
+    n25 = n25 + p18;
+    n25 = p18 ** 2;
+    var o32 = Math;
+    var n33 = o32.imul(p19, n25);
+    n25 = n33;
+    var arr34 = [n21, n23, n25];
+    return arr34;
+}
+const arr36 = [];
+var n37 = 2147483647;
+try {
+    const arr39 = f17(n37, 3);
+    let n40 = arr36.push(arr39);
+} catch (e41) {
+    arr36.push(e41.name);
+}
+var n45 = 1000000000.0;
+try {
+    var arr46 = f17(1000000.0, n45);
+    arr36.push(arr46);
+} catch (e48) {
+    const n50 = arr36.push(e48.name);
+}
+var n51 = 3;
+try {
+    var arr52 = f17("×Ö¸æQ9", n51);
+    const n53 = arr36.push(arr52);
+} catch (e54) {
+    let v55 = e54.name;
+    var n56 = arr36.push(v55);
+}
+__probe("step", n51, n45, n37, arr36, f17, n7);

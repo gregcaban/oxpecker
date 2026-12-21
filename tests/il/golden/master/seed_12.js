@@ -1,61 +1,51 @@
 // [builtin_object_instance]
-var o1 = new Object();
+const o1 = new Object();
 // [builtin_function]
 var f3 = parseFloat;
 // [boolean]
-let b5 = false;
-__probe("step", b5, f3, o1);
+var b5 = false;
+// [string]
+let s6 = "ã\u0015\u0007";
+__probe("step", s6, b5, f3, o1);
 // [update]
 var n7 = 0o400000000000000000;
 n7 ^= 0o400000000000000000;
-__probe("step", n7, b5, f3, o1);
-// [symbol]
-const f8 = Symbol;
-var s9 = "\"";
-f8(s9);
-__probe("step", s9, f8, n7, b5, f3, o1);
-function f11(p12, p13, p14) {
-    var o16 = {
-        __proto__: o1,
-        m() {
-            super.b >>= 2.2250738585072014e-308;
-        },
-    };
-    let v18 = o16["m"]();
-    var n19 = f8 & 2.2250738585072014e-308;
-    try {
-    } finally {
+__probe("step", n7, s6, b5, f3, o1);
+// [trivial_function]
+var f8 = function () {
+    return b5;
+};
+__probe("step", f8, n7, s6, b5, f3, o1);
+function f9(p10, p11, p12, p13) {
+    let n14 = s6 & f3;
+    let n16 = 0;
+    while ((() => {
+        let b18 = n16 < 5;
+    return b18;
+})()) {
         var f20 = function (p21, p22, ...p23) {
-            var n28 = ~16;
-            Math.min(3, o1);
-            let n30 = Math.abs(1000000000.0);
-            let n31 = +o1;
-            var n32 = 16 + 1000000000.0;
-            n19 || n19;
-            return Object;
+            let b24 = delete p23.length;
+            var n25 = f3(s6);
+            return p12;
         };
-        f20(p12, b5, f20);
-        var n36 = parseInt(o1);
+        f20(2.2250738585072014e-308, f20);
+        [1, 9, 256, 7, 3, 2147483648, 1, 7];
+        n16++;
     }
-    p13.has &= n19;
-    let n37 = 0;
-    var n38 = n37;
-    return n37;
+    var n29 = 0;
+    var n30 = n29;
+    return b5;
 }
-for (let i39 = 0; i39 < 10; i39++) {
-    var n42 = i39 % 10;
-    let b44 = n42 == 0;
-    if (b44) {
-        o1.__proto__;
-        const n47 = 9007199254740991;
-        let n48 = 2147483648;
-        let n50 = n47 / -n48;
-        const o51 = J;
-        var s53 = o51.typeOf(n50);
-        const v54 = o51.echo(n50);
-        var v55 = v54;
-        var n56 = n7--;
+for (let i31 = 0; i31 < 10; i31++) {
+    let n33 = 7;
+    if (i31 == n33) {
+        let f36 = Float32Array;
+        const n37 = 37;
+        var o38 = new f36(n37);
+        (b5 ? s6 : s6) + s6;
+        let s41 = typeof n7;
+        s41 === "bigint";
     }
-    let n57 = f11("ã\u0015\u0007", o1, i39);
+    f9(s6, s6, f3, s6);
 }
-__probe("end", f11, s9, f8, n7, b5, f3);
+__probe("end", f9, f8, n7, s6, b5, f3);

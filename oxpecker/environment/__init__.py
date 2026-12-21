@@ -49,6 +49,13 @@ SYNTAX: dict[str, str] = {
     "generator-method": "var o = {*g() {}};", "arrow-destructure": "var f = ({a}) => a;",
     # Rhino 1.9.2 parses rest parameters on functions but not on arrows, and no rest element in patterns
     "arrow-rest": "var f = (a, ...r) => r;", "array-rest": "var [a, ...r] = [1, 2];", "object-rest": "var {a, ...r} = {a: 1, b: 2};",
+    # parameter lists and patterns beyond the plain ones (the hour-long campaign of 2026-12-08 parsed none of these)
+    "arrow-default": "var f = (a = 1) => a;", "param-destructure": "function f([a], {b}) {}",
+    "param-destructure-default": "function f([a] = [], {b} = {}) {}", "arrow-destructure-default": "var f = ({a} = {}) => a;",
+    "param-pattern-default": "function f({a = 1}, [b = 2]) {}", "pattern-default": "var [a = 1, {b = 2}] = [, {}];",
+    "pattern-computed-key": "var k = 'a'; var {[k]: v} = {a: 1};", "pattern-member-target": "var o = {}; [o.a, o[0]] = [1, 2];",
+    "pattern-object-assign": "var a, b; ({a, b: b} = {a: 1, b: 2});", "for-of-destructure": "for (var [a, b] of [[1, 2]]) {}",
+    "catch-destructure": "try { throw [1]; } catch ([a]) {}", "optional-catch": "try {} catch {}",
 }
 
 

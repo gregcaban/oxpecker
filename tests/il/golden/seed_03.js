@@ -1,87 +1,64 @@
-// [bigint]
-const big0 = 17n;
 // [symbol]
 let s2 = "'";
-Symbol(s2);
+let v3 = Symbol(s2);
+const f4 = Symbol;
 var s5 = "1";
-let v6 = Symbol.for(s5);
-let v8 = Symbol.hasInstance;
+const v6 = f4.for(s5);
+const f7 = Symbol;
+const v8 = f7.hasInstance;
 // [null]
 const v9 = null;
-// [integer]
-let n10 = 0b11111111111111111111111111111111;
-__probe("step", n10, v9, v8, v6, s5, s2);
+__probe("step", v9, v8, f7, v6, s5, f4);
 // [number_computation]
-let o11 = Math;
-var n13 = o11.pow(4, 4);
-const n14 = ~Symbol;
-!n14;
-var b16 = !n13;
+let n13 = Math.pow(4, 4);
+var n14 = ~Symbol;
+var b15 = !n14;
+const b16 = !n13;
 var n17 = ~4;
-__probe("step", n14, n13, o11, n10, v9, v8);
-// [binary]
-var n18 = s2 | b16;
-__probe("step", n18, n17, b16, n14, n13, o11);
-// [numeric_local_type_flip]
-function f19(p20, p21) {
-    var n23 = 256;
-    let o24 = Math;
-    n23 = o24.imul(p21, n23);
-    return [n23];
-}
+__probe("step", b16, b15, n14, n13, v9, v8);
+// [property_site_shape_change]
+s2 | b16;
+var o20 = { length: 0 };
+let o21 = o20;
+var f22 = function (p23) {
+    var v24 = p23.length;
+    return v24 + 1;
+};
 var arr27 = [];
 var arr28 = arr27;
-const n30 = 0;
-try {
-    const arr31 = f19(10, n30);
-    arr28.push(arr31);
-} catch (e33) {
-    var v34 = e33.name;
-    arr28.push(v34);
+for (let i29 = 0; i29 < 3; i29++) {
+    const v31 = f22(o21);
+    arr28.push(v31);
 }
-try {
-    var arr38 = f19(1.5, 1000.0);
-    var n39 = arr28.push(arr38);
-} catch (e40) {
-    arr28.push(e40.name);
+var f33 = () => {
+    return 1.7976931348623157e+308;
+};
+Object.defineProperty(o21, "length", { configurable: true, get: f33 });
+const v35 = f22(o21);
+var n36 = arr28.push(v35);
+__probe("step", n36, v35, f33, arr28, arr27, f22);
+function f37(p38, p39, ...p40) {
+    let v41 = f7(n13, Symbol);
+    return b15;
 }
-try {
-    var arr45 = f19(undefined, 3);
-    let n46 = arr28.push(arr45);
-} catch (e47) {
-    arr28.push(e47.name);
+function f43(p44, p45, p46) {
+    let n49 = 0;
+    do {
+        Math ?? p46;
+        n49++;
+    } while ((() => {
+        const b54 = n49 < 2;
+    return b54;
+})());
+    return Symbol;
 }
-__probe("step", n30, arr28, arr27, f19, n18, n17);
-function f50(p51, p52, p53, p54) {
-    var o55 = new f19(n17, n18);
-    o55[4];
-    var v57 = p53(n18, n30, n30);
-    var f58 = function (p59, p60, p61) {
-        return v57;
-    };
-    let v62 = f58(s5, arr27, 1000.0);
-    f58 = Symbol;
-    return p53;
+for (let i55 = 0; i55 < 10; i55++) {
+    f37(n36, 0, v8, Math, Math);
 }
-function f63(p64, ...p65) {
-    n18 * n18;
-    var o68 = {
-        __proto__: o11,
-        m() {
-            super.toString = v8;
-        },
-    };
-    let s69 = "m";
-    var v70 = o68[s69]();
-    return o11;
+for (let i58 = 0; i58 < 10; i58++) {
+    const f60 = f43(arr28, f7, n17);
 }
-for (let i71 = 0; i71 < 100; i71++) {
-    f50(arr27, arr28, f50, f63);
-}
-for (let i74 = 0; i74 < 100; i74++) {
-    f63(arr27, 4);
-}
-__probe("warm", f63, f50, n30, arr28, arr27, f19);
-f63(arr28, 1000.0);
-let f78 = f50(arr27, arr28, Symbol, n30);
-__probe("end", f78, f63, f50, n30, arr28, arr27);
+__probe("warm", f43, f37, n36, v35, f33, arr28);
+f43(o21, f33, n36);
+var b62 = f37(0, 4, o21, o20);
+__probe("end", b62, f43, f37, n36, v35, f33);

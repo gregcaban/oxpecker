@@ -467,7 +467,9 @@ def _label_used(an: Analysis, label: Var) -> bool:
 
 
 def _params_text(w: Writer, op, inner: Sequence[Var], defaults: Sequence[Expr]) -> str:
-    """Parameter list: names, destructuring patterns, defaults and the rest parameter."""
+    """Parameter list: names, destructuring patterns, defaults and the rest parameter. `defaults`
+    are the begin's inputs in parameter order (Parameters.num_inputs): a pattern's own extra
+    inputs, then the parameter's default value."""
     params: O.Parameters = op.parameters
     pieces = []
     inner = list(inner)
@@ -475,7 +477,7 @@ def _params_text(w: Writer, op, inner: Sequence[Var], defaults: Sequence[Expr]) 
     defaults = list(defaults)
     for k in range(params.count):
         if k in patterns:
-            text, inner = _pattern_text(w, patterns[k], inner, [], declare=True)
+            text, inner = _pattern_text(w, patterns[k], inner, defaults, declare=True)   # takes its extras off the front
         else:
             v = inner.pop(0)
             text = w.declare(v)

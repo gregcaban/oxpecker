@@ -44,6 +44,7 @@ from .types import (
     Key,
     KeyKind,
     Param,
+    ParamMode,
     Signature,
     Type,
 )
@@ -691,13 +692,32 @@ class Typer:
             if isinstance(op, (O.BeginObjectLiteralSetter, O.BeginObjectLiteralComputedSetter)):
                 params = [ANY]
             plist = getattr(op, "parameters", O.Parameters(0))
-            for k, v in enumerate(inner):
-                ty = params[k] if k < len(params) else ANY
-                if plist.has_rest and k == plist.count - 1 and not plist.destructuring:
-                    ty = ARRAY
-                b.set(v, ty)
+            patterns = dict(plist.destructuring)
+            plain_count = plist.count - (1 if plist.has_rest else 0)
+            if patterns:
+                # param_types are per parameter; a destructured one binds several names of unknown type
+                rest_of = iter(inner)
+                for k in range(plist.count):
+                    if k in patterns:
+                        for _ in range(O.num_bindings(patterns[k])):
+                            b.set(next(rest_of), ANY)
+                    else:
+                        b.set(next(rest_of), ARRAY if k >= plain_count else params[k] if k < len(params) else ANY)
+            else:
+                for k, v in enumerate(inner):
+                    ty = params[k] if k < len(params) else ANY
+                    if plist.has_rest and k == plist.count - 1:
+                        ty = ARRAY
+                    b.set(v, ty)
             if isinstance(op, O.FUNCTION_BEGINS):
-                sig = Signature(tuple(Param(params[k] if k < len(params) else ANY) for k in range(plist.count)), ANY)
+                # a call may leave out the parameters from the first one on that all have a default value
+                first_opt = plain_count
+                while first_opt > 0 and first_opt - 1 in plist.default_indices:
+                    first_opt -= 1
+                sig = Signature(tuple(Param(params[k] if k < len(params) else ANY,
+                                            ParamMode.REST if k >= plain_count else
+                                            ParamMode.OPT if k >= first_opt else ParamMode.PLAIN)
+                                      for k in range(plist.count)), ANY)
                 out(Type.function(sig))
                 self._fns.append((i, instr.output))
             else:

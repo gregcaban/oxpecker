@@ -58,8 +58,8 @@ def jit1_function(draw, b: Builder) -> None:
     """A function with a generated body called a hundred times in a loop, then with other arguments."""
     draw(prefix(b))
     draw(_probed(b))
-    params, types = draw(parameters(b))
-    with b.plain_function(params, named=True, types=types) as (f, args):
+    params, types, defaults = draw(parameters(b))
+    with b.plain_function(params, named=True, types=types, defaults=defaults) as (f, args):
         draw(nested(b, n=8, lo=1))
         b.do_return(pick(draw, b.visible()))
     with b.repeat(draw(st.sampled_from((10, 100)))):
@@ -79,8 +79,8 @@ def jit2_functions(draw, b: Builder) -> None:
     draw(_probed(b))
     fs = []
     for _ in range(2):
-        params, types = draw(parameters(b))
-        with b.plain_function(params, named=True, types=types) as (f, args):
+        params, types, defaults = draw(parameters(b))
+        with b.plain_function(params, named=True, types=types, defaults=defaults) as (f, args):
             draw(nested(b, n=6, lo=1))
             b.do_return(pick(draw, b.visible()))
         fs.append(f)
@@ -99,8 +99,8 @@ def jit_tricky_function(draw, b: Builder) -> None:
     """A function whose body has a branch taken only in some iterations of the warm-up loop."""
     draw(prefix(b))
     draw(_probed(b))
-    params, types = draw(parameters(b))
-    with b.plain_function(params, named=True, types=types) as (f, args):
+    params, types, defaults = draw(parameters(b))
+    with b.plain_function(params, named=True, types=types, defaults=defaults) as (f, args):
         draw(nested(b, n=4))
         i = b.declare(b.load_int(0))
         b.do_return(pick(draw, b.visible()))
