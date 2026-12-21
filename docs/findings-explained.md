@@ -47,7 +47,7 @@ difference). §5.7 has the example.
 
 ## 2. The map
 
-Sixty-one entries (59 reproducers, two of them symptoms of one cause, plus the two seeds,
+Sixty-three entries (61 reproducers, two of them symptoms of one cause, plus the two seeds,
 the continuation difference and the soft record), grouped by the part of Rhino that is wrong.
 "Right" names the mode that follows the spec; "both wrong" means neither does.
 
@@ -57,7 +57,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 4. Compiled mode and object shape | Proxy `has` before `get`, arrow `prototype`, generator-method `prototype` | interpreted (generator method: both wrong) |
 | 5.1 Interpreter and `super` references | computed `super[k]` update, `super.x++` on a string, `super.p ||=` write-back, `super.p /=` receiver, GetSuperBase ordering (seed) | compiled |
 | 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, `apply` with an array from a local into a rest parameter (crash), re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
-| 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of` | interpreted |
+| 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of`, a number-typed computed key with a rest element in an object pattern (master) | interpreted |
 | 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed), the block scope lost at a `yield` after a try/catch | interpreted |
 | 5.5 Java exceptions escaping both modes | 18 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
 | 5.6 Expected differences | continuations | by design |
@@ -68,7 +68,8 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.11 Labelled `for` with a loop in a function in its head | `continue L`: compiled "unlocated label", interpreted skips the update | both wrong |
 | 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
 | 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator`; through a `yield*`, an `InternalError` no `catch` sees | compiled |
-| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype | compiled; interpreted; neither; neither |
+| 5.15 Numeric keys in object patterns | a fractional or large key is cut to an int; a numeric key is not left out of the rest element (master). No reproducer file: the modes agree | neither |
+| 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype, a Symbol as the computed key of an object pattern with a rest element | compiled; interpreted; neither; neither; compiled |
 
 ## 3. Compiled mode's integer typing
 
@@ -391,7 +392,7 @@ either. Both wrong.
 
 ### 5.3 Compiled code the JVM rejects
 
-Six reproducers where `Codegen` emits a method the class verifier refuses, so the compiled
+Seven reproducers where `Codegen` emits a method the class verifier refuses, so the compiled
 mode crashes with a Java error before running a line, while the interpreter runs the same
 program normally. These are the easiest to file: the stack trace names the generated method.
 
@@ -403,6 +404,7 @@ program normally. These are the easiest to file: the stack trace names the gener
 | `t262-yield-in-default-param-classfile-crash.js` | `function* g() { (x = yield) => {}; }` | `ClassFileFormatException: out of range variable` |
 | `t262-yield-in-forof-catch-verifyerror.js` | `yield` from a `catch` inside `for-of` in a generator | `IllegalStateException: bad local variable type: 0 at index: 10` |
 | `compiled-generator-let-in-conditional-block-before-yield.js` | `function* g(c) { if (c) { let x = 1; } yield 1; }` (1.9.2; `const` and `var` compile) | `IllegalStateException: bad local variable type: 0 at index: 7` |
+| `master-compiled-object-rest-number-computed-key-verifyerror.js` | `function f(o) { var {[1]: a, ...r} = o; }` (master; 1.9.2 does not parse a computed key in a pattern) | `VerifyError: Bad type on operand stack` |
 
 Notes per row. The relational-argument case needs the call to be inside another function and
 the callee to declare a parameter; `1 < 2` as a direct-call argument is tracked with the wrong
@@ -413,6 +415,21 @@ default-parameter `yield` should be an early SyntaxError per spec, which neither
 the interpreter runs it. The for-of case depends on local-slot numbering, so the leading `Err`
 declaration in the file is load-bearing, and Rhino's own test262 run expects the two
 originating tests to pass, which means its harness preamble probably hides it (unverified).
+
+The computed key with a rest element has a cause read in master's source. The parser keeps a
+computed key of a pattern in a temporary `let`, so that it is evaluated once, and gives the
+rest operation the keys to leave out, the temporary's name among them, as a property of the
+node (`Parser.destructuringObject`, `Node.OBJECT_IDS_PROP`) and not as a child. The optimizer's
+pass over the tree that puts a conversion where a number-typed local meets an operand that
+must be an object therefore never sees that read, and `BodyCodegen`'s `OBJECT_REST` case
+generates it as it is and stores the result with `AASTORE`: a primitive double into an
+`Object[]`. So it needs a key the optimizer types as a number (`1`, `1 + 1`, a local that only
+holds numbers) and a function around it (a script's top level has no typed locals); a string
+key, a call's result, an untyped variable, or the same pattern without the rest element run
+the same in both modes. It is the same kind of miss as the `&&=` row: a number-typed local
+where the generated code expects an object. A parameter list is where it was found,
+`function ({[0o20000000000]: p3, ...p4}) {}`, the day destructured parameters were first
+drawn (2026-12-20).
 
 ### 5.4 Compiled generators and `finally`
 
@@ -762,8 +779,8 @@ On 1.9.2 and on master `4c3d79b`; engine262 agrees with compiled code. Two signa
 
 ### 5.14 Master only
 
-Four findings of the December campaigns that 1.9.2 does not have (their files carry
-`oxpecker-expect[1.9.2]: equal`). A third first filed here, a compiled generator whose
+Five findings of the December campaigns that 1.9.2 does not have (their files carry
+`oxpecker-expect[1.9.2]: equal`); a sixth master-only one, a compiled crash, is the last row of §5.3. A third first filed here, a compiled generator whose
 `finally` does not find the generator's parameter, is in 1.9.2 as well and is in §5.4.
 
 **Top-level `this` under continuations.**
@@ -830,6 +847,38 @@ handler at all. The interpreter restores it in a `finally` (`InterpreterV2`) and
 `exitFrame`. A strict function that catches its own exception, one that returns, a class
 method and a generator agree. One signature of the campaign of 2026-12-07.
 
+**A Symbol as the computed key of an object pattern with a rest element.**
+`master-interpreted-object-rest-symbol-computed-key-typeerror.js`: `let {[s]: v, ...o} = src`
+with `s` a Symbol throws `TypeError: The object is not a string` in the interpreter and runs
+in compiled code, which engine262 agrees with. Without the rest element both modes read the
+property. The rest operation is given the keys to leave out; the interpreter's instruction
+turns each computed one into a string first (`Interpreter.DoObjectRest` calls
+`ScriptRuntime.toString` on it), which a Symbol refuses, while compiled code passes the key as
+it is to `ScriptRuntime.doObjectRest`, which has a case for a Symbol. It is the third fault in
+the same forty lines of Rhino: the compiled crash on a number-typed key (§5.3) and the numeric
+literal key that stays in the rest object (§5.15) are the other two. Found by the 27-minute
+campaign of 2026-12-21, the first with computed keys drawn in patterns.
+
+### 5.15 Numeric keys in object patterns (both modes)
+
+Two findings with no file under `tests/regressions/`, because the two modes agree and a
+regression there records a difference between them. Both were read off
+`Parser.destructuringObject` in master's source while the computed key of §5.3 was being
+reduced, then run, and engine262 gives the other answer for each.
+
+| program | Rhino, both modes | engine262 | targets |
+|---|---|---|---|
+| `var {1.5: a} = {1.5: "right", 1: "wrong"};` | `a` is `"wrong"` | `"right"` | 1.9.2 and master |
+| `var {4294967296: a} = {4294967296: "right", 2147483647: "max"};` | `a` is `"max"` | `"right"` | 1.9.2 and master |
+| `var {1: a, ...r} = {1: 2, y: 3};` | `r` has the keys `1` and `y` | `y` alone | master (1.9.2 has no rest element in an object pattern) |
+
+The parser turns a numeric literal key of a pattern into an element read with
+`createNumber((int) number)`: the Java cast drops the fraction and stops at 2^31 - 1, so the
+pattern reads another property than the one it names. The same holds in a parameter list and
+in a destructuring assignment; `0x10` and `1e3` are whole and read the right one. And the
+numeric key is not added to the keys the rest element leaves out, as a name or a string key
+is, so the property that was taken out by name is in the rest object as well.
+
 ## 6. Where the findings came from, and what is left unsorted
 
 | source | findings |
@@ -851,6 +900,8 @@ method and a generator agree. One signature of the campaign of 2026-12-07.
 | `oxpecker fuzz` on 1.9.2, hour-long campaign with generator processes, 2026-11-17 | 5.5 `Date`, typed array from a 2^31 array, Java string `__proto__`; 5.8 second form |
 | `oxpecker fuzz` on master, 27-minute campaigns with the new generators, 2026-12-04 and 07 | 5.5 `padStart`, 5.12; triaged later: 5.8 third form, 5.13 second form, 5.14 strictness and the Java map iterator prototype |
 | `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
+| `oxpecker gen --run` on master, 300 programs the day parameter patterns were first drawn, 2026-12-20 | 5.3 computed key with a rest element; 5.15, read off the parser while reducing it |
+| `oxpecker fuzz` on master, 27-minute campaigns with parameter patterns and the compiled-code constructs, 2026-12-21 | 5.14 Symbol computed key with a rest element. The other signatures are not triaged: 36 of the 71 hard records of the first and 67 of the 102 of the second are the crash of 5.3's last row, one signature per generated method name |
 
 Everything still under `tests/findings/` maps to a family above:
 

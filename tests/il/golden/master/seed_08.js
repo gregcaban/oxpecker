@@ -1,48 +1,71 @@
-// [undefined]
-const v0 = undefined;
 // [builtin_object_instance]
-let n1 = 16;
-var f2 = Array;
-let arr3 = new f2(n1);
-var f4 = Set;
+var n1 = 16;
+var arr3 = new Array(n1);
+const f4 = Set;
 var o5 = new f4();
-// [complex_for_loop]
-for (var [i10, i11] = (() => {
-    var n8 = 0;
-    return [n8, 6];
-})(); i10 < i11; i10++, i11--) {
+// [do_while_loop]
+let n9 = 0;
+do {
+    var f11 = function (p12, p13) {
+        let n14 = 10;
+        var n15 = n14;
+        var n16 = 10;
+        let n17 = n16;
+        n15 += n17;
+        n17 = ~p13;
+        const n19 = p12 % n17;
+        n17 = n19;
+        n17 = ~n17;
+        let n21 = ~n17;
+        n15 = n21;
+        const n22 = n15 + n17;
+        return n22;
+    };
+    var f23 = function (p24, p25) {
+        var f26 = () => {
+        };
+        var n28 = 10;
+        let n29 = 10;
+        let n30 = n29;
+        n28 += n30;
+        n30 = ~p25;
+        n30 = p24 % n30;
+        n30 = ~n30;
+        let n34 = ~n30;
+        n28 = n34;
+        return n28 + n30;
+    };
+    let n36 = 7;
+    const v37 = f11(n36, "-0");
+    const arr39 = [v37, f23(n36, "-0")];
+    var arr40 = arr39;
+    var n41 = n9++;
+} while (n9 < 0);
+__probe("step", n9, o5, f4, arr3, n1);
+// [builtin_object_instance]
+const f44 = Map;
+var o45 = new f44();
+__probe("step", o45, f44, n9, o5, f4, arr3);
+// [api_method_call]
+let v46 = o5.clear();
+__probe("step", v46, o45, f44, n9, o5, f4);
+// [callback_property]
+arr3.valueOf = f44;
+__probe("step", v46, o45, f44, n9, o5, f4);
+function f47(p48, p49, p50) {
+    arr3 in p50;
+    return f44;
 }
-__probe("step", o5, f4, arr3, f2, n1, v0);
-// [while_loop]
-let n21 = 0;
-while ((() => {
-    var b23 = n21 < 4;
-    return b23;
-})()) {
-    -0x40;
-    let n27 = n21++;
+function f52({prototype: p53, [f4]: {valueOf: {42: p54, 0: p55, [0]: p56} = arr3, ...p57} = o45, e: {toJSON: p58} = o45} = o5, p59) {
+    var v60 = p54[42];
+    return undefined;
 }
-__probe("step", n21, o5, f4, arr3, f2, n1);
-function f28(p29, p30, p31) {
-    let f32 = parseFloat;
-    let n33 = f32(p30);
-    new Map();
-    return "򄵵ÅMþ";
+for (let i61 = 0; i61 < 100; i61++) {
+    f47("-0", "򄵵ÅMþ", o45);
 }
-function f36(p37, p38, p39, p40) {
-    let o41 = Reflect;
-    const arr43 = [p37, 0, n1];
-    var v44 = o41.apply(f4, p37, arr43);
-    let v45 = v44;
-    return arr3;
+for (let i64 = 0; i64 < 100; i64++) {
+    const v66 = f52(o45, i64);
 }
-for (let i46 = 0; i46 < 100; i46++) {
-    f28(0, "򄵵ÅMþ", "򄵵ÅMþ");
-}
-for (let i49 = 0; i49 < 100; i49++) {
-    f36(o5, 0, 0, f36);
-}
-__probe("warm", f36, f28, n21, o5, f4, arr3);
-var arr52 = f36(arr3, 0, n21, f36);
-const s53 = f28(o5, "-0", "-0");
-__probe("end", s53, arr52, f36, f28, n21, o5);
+__probe("warm", f52, f47, v46, o45, f44, n9);
+f52(o5, n1);
+f47("򄵵ÅMþ", "򄵵ÅMþ", o45);

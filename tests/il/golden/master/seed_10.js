@@ -1,32 +1,46 @@
 // [array]
-const arr0 = [];
-// [string]
-let s1 = "􋉒򹞜µ¹z";
-__probe("step", s1, arr0);
+let arr0 = [];
+// [integer]
+var n2 = 0x6708;
+__probe("step", n2, arr0);
 // [array]
-var arr3 = [];
-__probe("step", arr3, s1, arr0);
+const arr3 = [];
+__probe("step", arr3, n2, arr0);
 // [typed_array]
-const f4 = Int8Array;
-var o6 = new f4(32);
-__probe("step", o6, f4, arr3, s1, arr0);
-function f7(p8, p9, p10) {
-    var o11 = /[\u0041-\u005A]/gi;
-    let v12 = o11[0];
-    var b13 = o6 != arr3;
-    var o14 = b13 ? o6 : arr3;
-    let o15 = Math;
-    let n17 = 1000000000.0;
-    const n18 = +v12;
-    -255;
-    const n20 = 0;
-    var n21 = n20;
-    return n20;
+new Int8Array(32);
+__probe("step", arr3, n2, arr0);
+function f7(p8, p9, p10 = Int8Array) {
+    /\n/m;
+    var f13 = function (p14) {
+        let n16 = 0o20000000000;
+        const n17 = 1;
+        n16 = n16 << n17;
+        let n19 = 0;
+        let n20 = n16 | n19;
+        var n21 = 0;
+        var n22 = n16 >>> n21;
+        var n23 = 0;
+        var n24 = n16 | n23;
+        return [n16, n20, n22, n16 === n24];
+    };
+    var n27 = 1;
+    var n28 = 0.5;
+    var s30 = "1";
+    const arr31 = f13(2147483647);
+    let arr32 = arr31;
+    var o33 = Math;
+    +64;
+    ~(64 | 1);
+    var n39 = 0;
+    return p8;
 }
-for (let i22 = 0; i22 < 10; i22++) {
-    const n24 = 4;
-    if (i22 == n24) {
+for (let i40 = 0; i40 < 10; i40++) {
+    let n42 = 10;
+    var n43 = i40 % n42;
+    let b45 = n43 == 0;
+    if (b45) {
+        arr3.prototype **= n42;
     }
-    const n27 = f7(32, arr3, f4);
+    var v47 = f7(b45, arr0, f7);
 }
-__probe("end", f7, o6, f4, arr3, s1, arr0);
+__probe("end", f7, arr3, n2, arr0);

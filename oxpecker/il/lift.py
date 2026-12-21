@@ -172,6 +172,13 @@ def increment(op: O.UnaryOperator, target: "Expr") -> "Expr":
     return (Expr(POSTFIX, "") + target + tok) if op.is_postfix else (Expr(UNARY, tok) + target)
 
 
+def array_literal(holes: tuple[int, ...], items: list[str]) -> str:
+    """An array literal of `items` with empty slots at `holes`; a hole in the last slot needs its
+    own comma (`[a, ,]` has two slots, `[a, ]` one)."""
+    slots = ["" if k is None else items[k] for k in O.array_slots(holes, len(items))]
+    return "[" + ", ".join(slots) + ("," if slots and slots[-1] == "" else "") + "]"
+
+
 def spell_template_part(value: str) -> str:
     out = []
     for i, ch in enumerate(value):
@@ -467,7 +474,9 @@ def _label_used(an: Analysis, label: Var) -> bool:
 
 
 def _params_text(w: Writer, op, inner: Sequence[Var], defaults: Sequence[Expr]) -> str:
-    """Parameter list: names, destructuring patterns, defaults and the rest parameter."""
+    """Parameter list: names, destructuring patterns, defaults and the rest parameter. `defaults`
+    are the begin's inputs in parameter order (Parameters.num_inputs): a pattern's own extra
+    inputs, then the parameter's default value."""
     params: O.Parameters = op.parameters
     pieces = []
     inner = list(inner)
@@ -475,7 +484,7 @@ def _params_text(w: Writer, op, inner: Sequence[Var], defaults: Sequence[Expr]) 
     defaults = list(defaults)
     for k in range(params.count):
         if k in patterns:
-            text, inner = _pattern_text(w, patterns[k], inner, [], declare=True)
+            text, inner = _pattern_text(w, patterns[k], inner, defaults, declare=True)   # takes its extras off the front
         else:
             v = inner.pop(0)
             text = w.declare(v)
@@ -702,14 +711,14 @@ def _lift_range(code: tuple[Instruction, ...], start: int, end: int, an: Analysi
 
         # ---------------------------------------------------------------- arrays, strings
         elif isinstance(op, O.CreateArray):
-            out(Expr(ARRAY_LITERAL, "[" + ", ".join(arg(k).text for k in range(len(ins))) + "]"))
+            out(Expr(ARRAY_LITERAL, array_literal(op.holes, [arg(k).text for k in range(len(ins))])))
         elif isinstance(op, O.CreateIntArray):
             out(Expr(ARRAY_LITERAL, "[" + ", ".join(str(v) for v in op.values) + "]"))
         elif isinstance(op, O.CreateFloatArray):
             out(Expr(ARRAY_LITERAL, "[" + ", ".join(_signed_float(v) for v in op.values) + "]"))
         elif isinstance(op, O.CreateArrayWithSpread):
             items = [("..." if spread else "") + arg(k).text for k, spread in enumerate(op.spreads)]
-            out(Expr(ARRAY_LITERAL, "[" + ", ".join(items) + "]"))
+            out(Expr(ARRAY_LITERAL, array_literal(op.holes, items)))
         elif isinstance(op, O.CreateTemplateString):
             text = "`" + spell_template_part(op.parts[0])
             for k, part in enumerate(op.parts[1:]):
@@ -889,6 +898,11 @@ def _lift_range(code: tuple[Instruction, ...], start: int, end: int, an: Analysi
         elif isinstance(op, O.Update):
             target = arg(0)
             w.emit(f"{target} {BINARY_TOKENS[op.op]}= {arg(1)};")
+        elif isinstance(op, O.AssignConst):
+            target = arg_ident(0)
+            w.emit(f"{target} {BINARY_TOKENS[op.op] if op.op is not None else ''}= {arg(1)};")
+        elif isinstance(op, O.IncrementConst):
+            out(increment(op.op, arg_ident(0)))
 
         # ---------------------------------------------------------------- destructuring
         elif isinstance(op, O.Destruct):

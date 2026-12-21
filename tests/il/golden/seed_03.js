@@ -52,36 +52,32 @@ try {
     arr28.push(e47.name);
 }
 __probe("step", n30, arr28, arr27, f19, n18, n17);
-function f50(p51, p52, p53, p54) {
-    var o55 = new f19(n17, n18);
-    o55[4];
-    var v57 = p53(n18, n30, n30);
-    var f58 = function (p59, p60, p61) {
-        return v57;
-    };
-    let v62 = f58(s5, arr27, 1000.0);
-    f58 = Symbol;
-    return p53;
+function f50(p51, p52, p53 = Symbol, p54) {
+    p53(n17, 10, 10);
+    var s57 = (1.5).toFixed();
+    let b58 = s5 != s5;
+    let n60 = 12;
+    var o61 = new Int32Array(n60);
+    return v6;
 }
-function f63(p64, ...p65) {
-    n18 * n18;
-    var o68 = {
+function f62(p63, p64) {
+    +n18;
+    var o67 = {
         __proto__: o11,
         m() {
             super.toString = v8;
         },
     };
-    let s69 = "m";
-    var v70 = o68[s69]();
+    o67["m"]();
     return o11;
 }
-for (let i71 = 0; i71 < 100; i71++) {
-    f50(arr27, arr28, f50, f63);
+for (let i70 = 0; i70 < 100; i70++) {
+    let v72 = f50(arr27, arr28, f50, f62);
 }
-for (let i74 = 0; i74 < 100; i74++) {
-    f63(arr27, 4);
+for (let i73 = 0; i73 < 100; i73++) {
+    f62(s2, arr27);
 }
-__probe("warm", f63, f50, n30, arr28, arr27, f19);
-f63(arr28, 1000.0);
-let f78 = f50(arr27, arr28, Symbol, n30);
-__probe("end", f78, f63, f50, n30, arr28, arr27);
+__probe("warm", f62, f50, n30, arr28, arr27, f19);
+let o76 = f62(f62, arr28);
+f50(arr27, arr28, Symbol, n30);
+__probe("end", o76, f62, f50, n30, arr28, arr27);

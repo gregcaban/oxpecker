@@ -1,31 +1,26 @@
+// [bigint]
+const big1 = 1024n;
 // [null]
-const v2 = null;
+let v2 = null;
 // [builtin_function]
-let f4 = parseInt;
+const f4 = parseInt;
 // [symbol]
-let s6 = "x";
-var v7 = Symbol(s6);
-__probe("step", v7, s6, f4, v2);
+const v7 = Symbol("x");
+__probe("step", v7, f4, v2, big1);
 // [update]
 var v8 = v2;
 v8 ??= v2;
-__probe("step", v8, v7, s6, f4, v2);
-function f9(p10, p11, ...p12) {
-    [];
-    let s14 = p12 ? s6 : p11;
-    s14 + s14;
-    var s17 = "true";
-    const v18 = Symbol(s17);
-    var n19 = 0b1101100011001000 & v2;
-    var n21 = 0;
-    return 0b1101100011001000;
+__probe("step", v8, v7, f4, v2, big1);
+function f9(p10 = v8, p11, ...p12) {
+    var b13 = v2 == p10;
+    const n14 = 0;
+    var n15 = n14;
+    return b13;
 }
-for (let i22 = 0; i22 < 100; i22++) {
-    var b25 = i22 == 98;
-    if (b25) {
-        b25 < Symbol;
-        98 > 98 ? 98 : 98;
+for (let i16 = 0; i16 < 100; i16++) {
+    let b19 = i16 == 19;
+    if (b19) {
     }
-    f9(i22, s6, v7);
+    f9(f4, "x");
 }
-__probe("end", f9, v8, v7, s6, f4, v2);
+__probe("end", f9, v8, v7, f4, v2, big1);

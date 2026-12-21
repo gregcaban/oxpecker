@@ -269,6 +269,18 @@ def num_extra_inputs(p: Pattern) -> int:
     return sum((1 if e.has_default else 0) + _target_inputs(e.target) for e in p.elements) + _target_inputs(p.rest)
 
 
+def declares_only(t: Target | None) -> bool:
+    """Whether every target in the pattern is a fresh binding (or a hole): what a parameter list,
+    and a declaration, can hold."""
+    if t is None or isinstance(t, Binding):
+        return True
+    if isinstance(t, ObjectPattern):
+        return all(declares_only(q.target) for q in t.properties)
+    if isinstance(t, ArrayPattern):
+        return all(declares_only(e.target) for e in t.elements) and declares_only(t.rest)
+    return False
+
+
 @dataclass(frozen=True, slots=True)
 class Parameters:                                   # 1382-1431
     count: int
@@ -284,13 +296,24 @@ class Parameters:                                   # 1382-1431
         for i in self.default_indices:
             if not 0 <= i < self.count or (self.has_rest and i == self.count - 1):
                 raise ValueError("default index out of range or on the rest parameter")
-        for i, _ in self.destructuring:
+        for i, pattern in self.destructuring:
             if not 0 <= i < self.count:
                 raise ValueError("destructuring index out of range")
+            if self.has_rest and i == self.count - 1:
+                raise ValueError("the rest parameter is a plain name")
+            if not declares_only(pattern):
+                raise ValueError("a parameter pattern declares names: no member targets")
 
     @property
     def num_defaults(self) -> int:
         return len(self.default_indices)
+
+    @property
+    def num_inputs(self) -> int:
+        """Inputs of the subroutine's begin, in parameter order: for each parameter the extra
+        inputs of its pattern (computed keys and the default values inside it, `num_extra_inputs`),
+        then its own default value."""
+        return self.num_defaults + sum(num_extra_inputs(p) for _, p in self.destructuring)
 
     @property
     def num_bindings(self) -> int:
@@ -563,7 +586,7 @@ class BeginObjectLiteralMethod(Operation):          # 489; inner outputs: this, 
     required_context = Context.OBJECT_LITERAL
 
     def inputs(self) -> int:
-        return self.parameters.num_defaults
+        return self.parameters.num_inputs
 
     def inner_outputs(self) -> int:
         return 1 + self.parameters.num_bindings
@@ -586,7 +609,7 @@ class BeginObjectLiteralComputedMethod(Operation):  # 518; input 0 = key, then d
     required_context = Context.OBJECT_LITERAL
 
     def inputs(self) -> int:
-        return 1 + self.parameters.num_defaults
+        return 1 + self.parameters.num_inputs
 
     def inner_outputs(self) -> int:
         return 1 + self.parameters.num_bindings
@@ -664,12 +687,35 @@ class EndObjectLiteral(Operation):                  # 617: defines the object
 
 
 # ------------------------------------------------------------------------------- arrays, templates
+def _check_holes(holes: tuple[int, ...], elements: int) -> None:
+    """Holes are slot numbers of the literal, holes and elements counted together."""
+    if tuple(sorted(set(holes))) != holes or any(not 0 <= h < elements + len(holes) for h in holes):
+        raise ValueError("holes: sorted slot numbers within the literal")
+
+
+def array_slots(holes: tuple[int, ...], elements: int) -> list[int | None]:
+    """The literal's slots in order: the number of the element that fills it, or None for a hole."""
+    slots: list[int | None] = []
+    k = 0
+    for slot in range(elements + len(holes)):
+        if slot in holes:
+            slots.append(None)
+        else:
+            slots.append(k)
+            k += 1
+    return slots
+
+
 @dataclass(frozen=True)
 class CreateArray(Operation):                       # 1010
     num_elements: int = 0
+    holes: tuple[int, ...] = ()                     # oxpecker's own: the slots of the literal left empty, `[a, , b]`
     num_outputs = 1
     first_variadic = 0
     attrs = Attr.VARIADIC
+
+    def __post_init__(self) -> None:
+        _check_holes(self.holes, self.num_elements)
 
     def inputs(self) -> int:
         return self.num_elements
@@ -692,9 +738,13 @@ class CreateFloatArray(Operation):                  # 1035
 @dataclass(frozen=True)
 class CreateArrayWithSpread(Operation):             # 1046
     spreads: tuple[bool, ...]
+    holes: tuple[int, ...] = ()                     # as CreateArray's: `[a, , ...b]`
     num_outputs = 1
     first_variadic = 0
     attrs = Attr.VARIADIC | Attr.MUTABLE
+
+    def __post_init__(self) -> None:
+        _check_holes(self.holes, len(self.spreads))
 
     def inputs(self) -> int:
         return len(self.spreads)
@@ -935,7 +985,7 @@ class BeginPlainFunction(Operation):                # 1504 (BeginAnyFunction 147
     context_opened = _JS | Context.SUBROUTINE
 
     def inputs(self) -> int:
-        return self.parameters.num_defaults
+        return self.parameters.num_inputs
 
     def inner_outputs(self) -> int:
         return self.parameters.num_bindings
@@ -955,7 +1005,7 @@ class BeginArrowFunction(Operation):                # 1527
     context_opened = _JS | Context.SUBROUTINE
 
     def inputs(self) -> int:
-        return self.parameters.num_defaults
+        return self.parameters.num_inputs
 
     def inner_outputs(self) -> int:
         return self.parameters.num_bindings
@@ -977,7 +1027,7 @@ class BeginGeneratorFunction(Operation):            # 1535
     context_opened = _JS | Context.SUBROUTINE | Context.GENERATOR_FUNCTION
 
     def inputs(self) -> int:
-        return self.parameters.num_defaults
+        return self.parameters.num_inputs
 
     def inner_outputs(self) -> int:
         return self.parameters.num_bindings
@@ -1161,6 +1211,27 @@ class Update(Operation):                            # 2084: `target op= value`; 
     op: BinaryOperator
     num_inputs = 2
     attrs = Attr.MUTABLE
+
+
+# oxpecker's own. Reassign, Update and the unary updates may not name a `const` (the verifier holds
+# that: a generator that reassigns picks an assignable variable). An assignment to a const is a
+# TypeError when it runs, raised by code each mode generates for itself (BodyCodegen.visitSetVar and
+# visitIncDec on a const declaration, Interpreter's DoSetConstVar: none ran in the campaigns before
+# these existed), so it has operations that must name one.
+@dataclass(frozen=True)
+class AssignConst(Operation):                       # `c = value`, or `c op= value` with an operator
+    op: BinaryOperator | None = None
+    num_inputs = 2
+
+
+@dataclass(frozen=True)
+class IncrementConst(Operation):                    # `c++`, `--c`, ...
+    op: UnaryOperator
+    num_inputs = 1
+    num_outputs = 1
+
+    def __post_init__(self) -> None:
+        _check_increment(self.op)
 
 
 @dataclass(frozen=True)

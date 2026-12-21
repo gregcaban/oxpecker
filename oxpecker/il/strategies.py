@@ -18,12 +18,12 @@ from hypothesis import strategies as st
 from . import ops as O
 from .analysis import verify
 from .builder import Builder, BuilderError
-from .environment import SYNTAX_SUPPORTED
+from .environment import INTERESTING_KEYS, SYNTAX_SUPPORTED
 from .lift import LiftOptions, lift
 from .ops import Context, Lift
 from .options import TOGGLE_LET, GenOptions
 from .program import Instruction, Program, Var
-from .types import ANY, BIGINT, NUMBER, SYMBOL, Type
+from .types import ANY, ARRAY, BIGINT, NUMBER, OBJECT, SYMBOL, Type
 
 # ------------------------------------------------------------------------------- primitives
 def pick(draw, xs: Sequence):
@@ -320,6 +320,72 @@ def operand(draw, b: Builder, like: Var | None = None) -> Var:
     if clean:
         return pick(draw, clean)
     return draw(variable(b, NUMBER))
+
+
+@st.composite
+def known(draw, b: Builder, t: Type, v: Var | None = None) -> Var:
+    """A variable known to be of type `t`: `v` if it is, else a visible one that is, else a fresh
+    value of the type. `variable(t)` also answers with variables of unknown type, which is wanted
+    for an operand but not for what a pattern takes apart: a pattern over undefined throws, and an
+    array pattern over anything that is not iterable."""
+    if v is not None and b.type_of(v).Is(t):
+        return v
+    exact = b.pool(t).exact
+    if exact and draw(maybe(0.7)):
+        return pick(draw, exact)
+    maker = _maker_for(t)
+    if maker is not None and maker.applicable(b):
+        made = draw(maker.strategy(b))
+        if made is not None and b.type_of(made).Is(t):
+            return made
+    return pick(draw, exact) if exact else v if v is not None else draw(variable(b, t))
+
+
+@st.composite
+def binding_pattern(draw, b: Builder, *, array: bool | None = None, keys=None, extras: bool = True,
+                    depth: int = 0) -> tuple[O.Pattern, list[Var]]:
+    """A destructuring pattern whose targets are fresh names, and its extra inputs in the order
+    the operation takes them: holes, nested patterns two deep, default values (visible
+    variables), computed keys and a rest element, each where the probed Rhino parses it.
+    `keys` is the strategy an object pattern's keys come from (the interesting keys when not
+    given); `extras=False` draws a pattern with no input of its own."""
+    more: list[Var] = []
+    with_inputs = extras and bool(b.visible())
+
+    def entry() -> tuple[O.Target, bool]:
+        """A target and whether it has a default value. A nested pattern always has one, of its
+        kind (the member it takes apart is mostly undefined, and a pattern over undefined
+        throws), so it is drawn only where a default can be: its own inputs come first, then
+        the default."""
+        if depth < 2 and with_inputs and syntax_ok("pattern-default") and draw(maybe(0.2)):
+            inner_array = draw(maybe(0.15))                 # an array pattern also throws over a value that is not iterable
+            inner, inner_inputs = draw(binding_pattern(b, array=inner_array, extras=extras, depth=depth + 1))
+            more.extend(inner_inputs)
+            more.append(draw(known(b, ARRAY if inner_array else OBJECT)))
+            return inner, True
+        if with_inputs and syntax_ok("pattern-default") and draw(maybe(0.25)):
+            more.append(pick(draw, b.visible()))
+            return O.Binding(), True
+        return O.Binding(), False
+
+    if array if array is not None else draw(st.booleans()):
+        elements = []
+        for _ in range(draw(st.integers(1, 3))):
+            if draw(maybe(0.15)):
+                elements.append(O.ArrayElement(None))
+                continue
+            elements.append(O.ArrayElement(*entry()))
+        if all(e.target is None for e in elements):
+            elements[-1] = O.ArrayElement(O.Binding())
+        rest = O.Binding() if syntax_ok("array-rest") and draw(maybe(0.25)) else None
+        return O.ArrayPattern(tuple(elements), rest), more
+    properties = []
+    for key in draw(st.lists(keys if keys is not None else st.sampled_from(INTERESTING_KEYS), min_size=1, max_size=3, unique=True)):
+        if with_inputs and syntax_ok("pattern-computed-key") and draw(maybe(0.1)):
+            more.append(pick(draw, b.visible()))            # the key's value, before the target's inputs
+            key = None
+        properties.append(O.ObjectProperty(key, *entry()))
+    return O.ObjectPattern(tuple(properties), has_rest=syntax_ok("object-rest") and draw(maybe(0.25))), more
 
 
 @st.composite

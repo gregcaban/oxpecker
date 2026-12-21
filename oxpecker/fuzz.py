@@ -29,6 +29,7 @@ import pickle
 import random
 import sys
 import time
+import zlib
 from collections import Counter, OrderedDict, deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -570,6 +571,12 @@ class Shrinker:
                 raise exc()
 
         test._hypothesis_internal_database_key = DATABASE_KEY
+        # Hypothesis seeds a run at random unless told: the candidates the shrinker tries, and so what
+        # it ends on and which programs the runner sees, would differ from one run of the loop to the
+        # next. Seeded by what is being shrunk, a loop is the same from the same seed, shrinks included.
+        # The attribute is what hypothesis.seed() sets; seed() itself also turns the database off, and
+        # the database is where the shrinker reads what to shrink.
+        test._hypothesis_internal_use_seed = zlib.crc32(choices_to_bytes(choices))
         try:
             test()
         except (FindingError, Reached):
@@ -736,6 +743,11 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
         """A finding shrunk and recorded (`shrink_and_record`): counted and printed."""
         if report.get("judge"):
             stats[f"judged-{report['judge'][0]}"] += 1
+        # how much shrinking took off, over the run's findings: the instructions the loop saw and the
+        # reproducers' lines (the lineage shrink, then the source shrink)
+        stats["findings-instructions-found"] += report["from_instructions"]
+        stats["findings-instructions-shrunk"] += report["instructions"]
+        stats["findings-lines-recorded"] += report["lines"]
         if not quiet:
             print(f"[finding] {report['pretty'][:160]}\n          -> {report['path']} "
                   f"({report['lines']} lines; lineage shrink {report['from_instructions']} -> "

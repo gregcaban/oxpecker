@@ -82,7 +82,22 @@ def array_spread(draw, b: Builder) -> Var:
     if not any(spreads):
         spreads[0] = True
         elements[0] = draw(variable(b, ARRAY))
-    return b.declare(b.create_array_spread(elements, spreads))
+    return b.declare(b.create_array_spread(elements, spreads, draw(holes(len(elements))) if draw(maybe(0.3)) else ()))
+
+
+@st.composite
+def holes(draw, elements: int) -> tuple[int, ...]:
+    """One to three empty slots of an array literal with `elements` elements, anywhere in it."""
+    n = draw(st.integers(1, 3))
+    return tuple(sorted(draw(st.lists(st.integers(0, elements + n - 1), min_size=n, max_size=n, unique=True))))
+
+
+@generator("array_holes", family="operations", weight=3)
+@st.composite
+def array_holes(draw, b: Builder) -> Var:
+    """`[a, , b]`: an array literal with empty slots (the array is sparse, its length counts them)."""
+    elements = [draw(variable(b)) for _ in range(draw(st.integers(0, 3)))]
+    return b.declare(b.create_array(elements, draw(holes(len(elements)))))
 
 
 @generator("object_spread", family="objects", weight=5, toggle="spread", syntax="object-spread", block=True)

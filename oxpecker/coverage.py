@@ -252,3 +252,73 @@ def format_methods(methods: list[dict[str, Any]], classes: list[str], *, min_mis
             lines.append(f"  {m['missed']:4} of {m['total']:4}  {'never' if not m['entered'] else '     '}  "
                          f"line {m['line']:5}  {owner + '.' if owner else ''}{m['method']}{_short_desc(m['desc'])}")
     return "\n".join(lines)
+
+
+def line_coverage(exec_file: Path, cls: str, target: str | None = None) -> dict[str, Any]:
+    """Which lines of one class (its nested classes too) a run never reached, from its JaCoCo
+    .exec file: `methods` with their first and last line, and `lines`, line number to status
+    (1 never run, 2 run, 3 run in part: some of its branches). Lines without code are absent."""
+    from . import targets
+    jar = targets.jar(target or targets.current())
+    java = targets.java()
+    proc = subprocess.run([java, "-cp", str(jar), str(METHOD_TOOL), "--lines", str(exec_file), rhino_class(cls)],
+                          capture_output=True, text=True)
+    if proc.returncode:
+        raise RuntimeError(f"MethodCoverage failed: {proc.stderr.strip()[:500]}")
+    return parse_lines(proc.stdout)
+
+
+def parse_lines(text: str) -> dict[str, Any]:
+    methods, lines = [], {}
+    for ln in text.splitlines():
+        kind, cls, *rest = ln.split("\t")
+        if kind == "M":
+            name, desc, first, last = rest
+            methods.append({"class": cls, "method": name, "desc": desc, "first": int(first), "last": int(last)})
+        else:
+            lines[int(rest[0])] = int(rest[1])
+    return {"methods": methods, "lines": lines}
+
+
+def source_file(cls: str, target: str) -> Path | None:
+    """The .java file of a Rhino class in the checkout of a git target (build/rhino/TARGET), or
+    None: a target from Maven Central has no source here."""
+    from . import targets
+    name = rhino_class(cls).replace(".", "/") + ".java"
+    found = sorted((targets.SOURCES / target).glob("*/src/main/java/" + name))
+    return found[0] if found else None
+
+
+NEVER, PART = 1, 3
+
+
+def format_lines(cov: dict[str, Any], source: list[str] | None, wanted: list[str], *, context: int = 2) -> str:
+    """The methods named in `wanted` (every method with a line not run when empty), each with the
+    lines the run never reached marked `!` and the ones it ran in part `~`, `context` lines
+    around them; `source` is the class's file by line, or None to list line numbers only."""
+    out = []
+    lines = cov["lines"]
+    for m in sorted(cov["methods"], key=lambda m: m["first"]):
+        if wanted and m["method"] not in wanted:
+            continue
+        mine = {n: st for n, st in lines.items() if m["first"] <= n <= m["last"]}
+        marked = sorted(n for n, st in mine.items() if st in (NEVER, PART))
+        if not marked:
+            if wanted:
+                out.append(f"{m['method']}{_short_desc(m['desc'])}  lines {m['first']}-{m['last']}: every line run")
+            continue
+        never = sum(1 for n in marked if mine[n] == NEVER)
+        out.append(f"{m['method']}{_short_desc(m['desc'])}  lines {m['first']}-{m['last']}: {never} of {len(mine)} "
+                   f"never run, {len(marked) - never} in part")
+        if source is None:
+            out.append("  " + " ".join(f"{'!' if mine[n] == NEVER else '~'}{n}" for n in marked))
+            continue
+        shown = sorted({k for n in marked for k in range(max(m["first"], n - context), min(m["last"], n + context) + 1)})
+        previous = None
+        for n in shown:
+            if previous is not None and n != previous + 1:
+                out.append("        ...")
+            mark = {NEVER: "!", PART: "~"}.get(lines.get(n, 0), " ")
+            out.append(f"  {mark}{n:5}  {source[n - 1].rstrip() if n <= len(source) else ''}")
+            previous = n
+    return "\n".join(out)

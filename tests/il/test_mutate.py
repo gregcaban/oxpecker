@@ -83,8 +83,17 @@ def test_mutations_are_local():
 
 def test_mutate_is_deterministic_and_diff_shows_the_change():
     parent = generate(2, **SMALL)
-    a = mutate(parent, seed=5)
-    b = mutate(parent, seed=5)
+
+    def accepted(seed: int) -> bool:
+        try:
+            child = mutate(parent, seed=seed)
+        except Rejected:                 # this seed's mutator does not apply to this parent: another seed
+            return False
+        return bool(child.diff())        # a declaration kind changed to itself lifts to the same text
+
+    seed = next(s for s in range(5, 40) if accepted(s))
+    a = mutate(parent, seed=seed)
+    b = mutate(parent, seed=seed)
     assert a.name == b.name and signature(a.code) == signature(b.code)
     assert "parent" in a.diff() and ("+" in a.diff() or "-" in a.diff())
 
@@ -217,6 +226,9 @@ def test_lineages_shrink_to_the_needed_step():
             raise Needed
 
     shrink._hypothesis_internal_database_key = key
+    # Seeded as fuzz.Shrinker seeds its runs: Hypothesis draws a seed at random otherwise, and one run
+    # in some dozens stopped at two steps (CI, 2026-12-20). Not hypothesis.seed(): it turns the database off.
+    shrink._hypothesis_internal_use_seed = 0
     with pytest.raises(Needed):
         shrink()
     minimal = seen[-1]                      # Hypothesis re-runs the minimal failing example last

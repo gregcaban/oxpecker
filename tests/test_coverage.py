@@ -99,3 +99,31 @@ def test_a_harness_runs_checkpoint_gives_per_method_counters(cov_client, tmp_pat
     assert {m["class"].split("$")[0] for m in methods} == {"org.mozilla.javascript.NativeArray", "org.mozilla.javascript.ScriptRuntime"}
     assert any(m["entered"] for m in methods) and any(not m["entered"] and m["missed"] for m in methods)
     assert coverage.format_methods(methods, ["NativeArray"], min_missed=1).startswith("NativeArray: ")
+
+
+def test_lines_never_run_are_marked_in_the_source_of_the_methods_named():
+    text = "\n".join(["M\torg.mozilla.javascript.Foo\ta\t(I)V\t2\t6", "M\torg.mozilla.javascript.Foo\tb\t()V\t8\t9",
+                      "M\torg.mozilla.javascript.Foo$In\tc\t()V\t11\t11",
+                      "L\torg.mozilla.javascript.Foo\t2\t3", "L\torg.mozilla.javascript.Foo\t3\t2", "L\torg.mozilla.javascript.Foo\t4\t2",
+                      "L\torg.mozilla.javascript.Foo\t5\t2", "L\torg.mozilla.javascript.Foo\t6\t1",
+                      "L\torg.mozilla.javascript.Foo\t8\t2", "L\torg.mozilla.javascript.Foo\t9\t2", "L\torg.mozilla.javascript.Foo$In\t11\t1"])
+    cov = coverage.parse_lines(text)
+    source = [f"source {n}" for n in range(1, 12)]
+    out = coverage.format_lines(cov, source, [], context=1).splitlines()
+    assert out[0] == "a(int)  lines 2-6: 1 of 5 never run, 1 in part"
+    assert [ln.split() for ln in out[1:6]] == [["~", "2", "source", "2"], ["3", "source", "3"], ["..."],
+                                               ["5", "source", "5"], ["!", "6", "source", "6"]]
+    assert out[6] == "c()  lines 11-11: 1 of 1 never run, 0 in part" and len(out) == 8      # b has no line to show
+    assert coverage.format_lines(cov, source, ["b"]).splitlines() == ["b()  lines 8-9: every line run"]
+    assert coverage.format_lines(cov, None, ["a"]).splitlines()[1].split() == ["~2", "!6"]  # no source: the numbers
+
+
+def test_a_harness_runs_checkpoint_gives_the_lines_of_a_class(cov_client, tmp_path):
+    cov_client.run("var a = [3, 1, 2].sort(); a.length;")
+    exec_file = tmp_path / "coverage.exec"
+    cov_client.coverage_save(str(exec_file))
+    cov = coverage.line_coverage(exec_file, "NativeArray")
+    assert {m["class"].split("$")[0] for m in cov["methods"]} == {"org.mozilla.javascript.NativeArray"}
+    assert all(m["first"] <= m["last"] for m in cov["methods"])
+    assert coverage.NEVER in cov["lines"].values() and 2 in cov["lines"].values()
+    assert "never run" in coverage.format_lines(cov, None, [])

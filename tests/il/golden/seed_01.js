@@ -1,73 +1,88 @@
 // [symbol]
-var f0 = Symbol;
-const v2 = f0("length");
+const s1 = "length";
 // [array]
-var arr3 = [];
+Symbol(s1);
+const arr3 = [];
+// [integer]
+let n4 = 9007199254740991;
 // [builtin_object_instance]
-var o6 = new Date();
-__probe("step", o6, arr3, v2, f0);
+var f5 = Date;
+var o6 = new f5();
+// [integer]
+var n7 = 934;
+__probe("step", n7, o6, f5, n4, arr3, s1);
 // [unary]
-let n8 = 934;
-let n9 = n8--;
-__probe("step", n9, n8, o6, arr3, v2, f0);
+let n8 = n7;
+var n9 = n8--;
+__probe("step", n8, n7, o6, f5, n4, arr3);
 // [special_number]
 let n10 = Infinity;
-__probe("step", n10, n9, n8, o6, arr3, v2);
-// [reflect_call]
-let s12 = "b";
-var arr13 = Reflect.ownKeys(arr3);
-let arr14 = arr13;
-__probe("step", arr14, arr13, s12, n10, n9, n8);
-function f15(p16, p17, p18, p19) {
-    arr14 = arr13;
-    Reflect.__proto__ = arr14;
-    let n21 = 37;
-    new BigUint64Array(n21);
-    const f23 = Float32Array;
-    const v25 = f23["from"]("length");
-    var v26 = v25;
-    var f27 = function (p28) {
-        var n29 = 0o20000000000;
-        var n30 = n29;
-        var n31 = n30++;
-        let n32 = 0;
-        var n33 = n30 | n32;
-        var n35 = n30 >>> 0;
-        let n37 = n30 | 0;
-        const b38 = n30 === n37;
-        let arr39 = [n30, n33, n35, b38];
-        return arr39;
-    };
-    let arr45 = f27(0.5);
-    v26 = 9007199254740991;
-    n10 >> arr45;
-    arr45[4];
-    return 2147483647;
+__probe("step", n10, n9, n8, n7, o6, f5);
+// [regexp_tree]
+let o12 = /a/g;
+// [regexp_constructor]
+let o14 = new RegExp(o12, "");
+__probe("step", o14, o12, n10, n9, n8, n7);
+function f15(p16, p17, p18, p19 = f5) {
+    let v20 = n4 + p16;
+    new Int32Array(17);
+    Symbol.bind(o6, o14, Int32Array);
+    return f5;
 }
-for (let i48 = 0; i48 < 10; i48++) {
-    let n50 = f15(n9, Date, n9, f15);
+for (let i25 = 0; i25 < 100; i25++) {
+    f15(arr3, RegExp, arr3, n9);
 }
-__probe("warm", f15, arr14, arr13, s12, n10, n9);
-// [api_function_call]
-let n51 = f15(n10, f15, n10, f0);
-__probe("step", n51, f15, arr14, arr13, s12, n10);
-// [function_with_arguments_access]
-var o52 = { g: Reflect, ...arr13, ...arr13 };
-var f53 = function (p54, p55) {
-    const o56 = arguments;
-    return n9;
+__probe("warm", f15, o14, o12, n10, n9, n8);
+// [number_computation]
+var n30 = 7 | 7;
+const n31 = Math.max(n30, n30);
+__probe("step", n31, n30, f15, o14, o12, n10);
+// [element_retrieval]
+var v32 = o14[3];
+__probe("step", v32, n31, n30, f15, o14, o12);
+// [callsite_relink]
+var f33 = function (p34, p35) {
+    return p34 | p35;
 };
-const n57 = f53(f0, Reflect, o6, o52, n9);
-__probe("step", n57, f53, o52, n51, f15, arr14);
-// [repeat_loop]
-for (let i59 = 0; i59 < 36; i59++) {
+let arr37 = [];
+let arr38 = arr37;
+for (let i39 = 0; i39 < 5; i39++) {
+    const v41 = f33(o14, i39);
+    var n42 = arr38.push(v41);
 }
-__probe("step", n57, f53, o52, n51, f15, arr14);
-// [constructor_call]
-new f53(Date, arr3);
-__probe("step", n57, f53, o52, n51, f15, arr14);
-// [const_site]
-let n65 = 1.7976931348623157e+308 * 0;
-__probe("step", n65, n57, f53, o52, n51, f15);
-let n67 = f15(9007199254740991, Date, 9007199254740991, f15);
-__probe("changed", n67, n65, n57, f53, o52, n51);
+const v44 = f33(v32, 255);
+arr38.push(v44);
+let v46 = f33(o14, v32);
+arr38.push(v46);
+__probe("step", v46, v44, arr38, arr37, f33, v32);
+// [try_catch]
+try {
+} catch (e48) {
+    var o51 = { x: 1000 };
+    var f52 = function (p53) {
+        return p53.x + 1;
+    };
+    let arr57 = [];
+    let arr58 = arr57;
+    for (let i59 = 0; i59 < 3; i59++) {
+        var v61 = f52(o51);
+        arr58.push(v61);
+    }
+    var o63 = { x: s1 };
+    let f64 = Object;
+    f64.setPrototypeOf(o51, o63);
+    var b66 = delete o51.x;
+    const v67 = f52(o51);
+    const n68 = arr58.push(v67);
+    let s70 = typeof e48;
+}
+__probe("step", v46, v44, arr38, arr37, f33, v32);
+// [binary]
+const n71 = n4 >> n30;
+__probe("step", n71, v46, v44, arr38, arr37, f33);
+// [eval]
+var s72 = "arr3[v32];\n";
+var v75 = eval(s72);
+__probe("step", v75, s72, n71, v46, v44, arr38);
+const f76 = f15(v32, f33, arr3, o12);
+__probe("changed", f76, v75, s72, n71, v46, v44);
