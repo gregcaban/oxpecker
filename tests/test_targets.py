@@ -38,3 +38,51 @@ def test_expectation_headers_per_target_win_over_the_general_one():
     assert targets.expected_kind("var x = 1;\n", "master") == "hard"
     # only the leading comment lines count
     assert targets.expected_kind("var x;\n// oxpecker-expect[master]: equal\n", "master") == "hard"
+
+
+def _no_local_jdk(monkeypatch):
+    """As on a machine with no Homebrew JDK and no macOS finder: only the environment is left."""
+    monkeypatch.setattr(targets, "_HOMEBREW_JDKS", ())
+    monkeypatch.setattr(targets, "_MAC_JAVA_HOME", "/nonexistent/java_home")
+    for name in ("OXPECKER_JAVA", "OXPECKER_JAVA_HOME", "JAVA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_the_jdk_is_looked_for_in_the_environment_first_and_java_on_the_path_last(tmp_path, monkeypatch):
+    _no_local_jdk(monkeypatch)
+    assert targets.java_home() == "" and targets.java() == "java"
+    monkeypatch.setenv("JAVA_HOME", "/jdk/ci")
+    assert targets.java_home() == "/jdk/ci" and targets.java() == "/jdk/ci/bin/java"
+    monkeypatch.setattr(targets, "_HOMEBREW_JDKS", (str(tmp_path / "absent"), str(tmp_path)))
+    assert targets.java_home() == str(tmp_path)                    # an installed one before JAVA_HOME
+    monkeypatch.setenv("OXPECKER_JAVA", "/jdk/run/bin/java")
+    assert targets.java_home() == "/jdk/run" and targets.java() == "/jdk/run/bin/java"
+    monkeypatch.setenv("OXPECKER_JAVA_HOME", "/jdk/build")
+    assert targets.java_home() == "/jdk/build" and targets.java() == "/jdk/run/bin/java"
+    monkeypatch.setenv("OXPECKER_JAVA", "java21")                  # a bare command names no home
+    monkeypatch.delenv("OXPECKER_JAVA_HOME")
+    assert targets.java_home() == str(tmp_path) and targets.java() == "java21"
+
+
+def test_the_launcher_runs_the_java_of_the_environment(tmp_path, monkeypatch):
+    """bin/harness with a stand-in `java` that prints which one it is: OXPECKER_JAVA wins over
+    OXPECKER_JAVA_HOME, and the launcher needs neither of them to name a Homebrew path."""
+    import subprocess
+
+    from oxpecker import HARNESS_BIN
+
+    def stand_in(home, says):
+        (home / "bin").mkdir(parents=True)
+        java = home / "bin" / "java"
+        java.write_text(f"#!/bin/sh\necho {says}\n")
+        java.chmod(0o755)
+        return java
+
+    run_with = stand_in(tmp_path / "run", "run-with")
+    stand_in(tmp_path / "build", "build-with")
+    monkeypatch.delenv(targets.ENV, raising=False)
+    monkeypatch.delenv("OXPECKER_JAVA", raising=False)
+    monkeypatch.setenv("OXPECKER_JAVA_HOME", str(tmp_path / "build"))
+    assert subprocess.run([str(HARNESS_BIN)], capture_output=True, text=True).stdout.strip() == "build-with"
+    monkeypatch.setenv("OXPECKER_JAVA", str(run_with))
+    assert subprocess.run([str(HARNESS_BIN)], capture_output=True, text=True).stdout.strip() == "run-with"

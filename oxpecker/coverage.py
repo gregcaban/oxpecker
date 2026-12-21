@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import subprocess
 import time
@@ -195,7 +194,7 @@ def method_coverage(exec_file: Path, classes: list[str], target: str | None = No
     build)."""
     from . import targets
     jar = targets.jar(target or targets.current())     # JaCoCo matches classes by their bytes: the jar the run used
-    java = os.environ.get("OXPECKER_JAVA", "/usr/local/opt/openjdk@21/bin/java")
+    java = targets.java()
     proc = subprocess.run([java, "-cp", str(jar), str(METHOD_TOOL), str(exec_file), *map(rhino_class, classes)],
                           capture_output=True, text=True)
     if proc.returncode:
