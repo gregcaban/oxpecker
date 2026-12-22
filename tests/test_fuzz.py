@@ -416,6 +416,44 @@ def test_compaction_keeps_the_probes_and_does_not_grow_the_entry():
     assert runner(small, require=probes).required_reached == probes
 
 
+class WordyCrashRunner(FakeRunner):
+    """The planted bug as an engine crash whose message names something of the program (a word
+    from a checksum of its text): one fault, a signature per program."""
+
+    def __call__(self, lineage: Lineage, require=None) -> Observation:
+        obs = super().__call__(lineage, require)
+        if obs.verdict.kind == HARD:
+            word = "".join("abcdefghij"[int(d)] for d in str(zlib.crc32(lineage.source.encode())))
+            obs.verdict = Verdict(HARD, [f"compiled crashed: java.lang.VerifyError: Bad type in {word}"])
+        return obs
+
+
+def test_one_fault_worded_many_ways_is_shrunk_a_few_times_and_then_counted(tmp_path: Path):
+    """`fault_cap`: the first findings of a crash's coarse signature are shrunk; the later ones go to
+    the log with their program and are counted, and none is lost."""
+    def run(cap: int) -> tuple[dict, list[dict], list[Path]]:
+        out = tmp_path / f"findings-{cap}"
+        summary = fuzz(corpus_dir=tmp_path / f"corpus-{cap}", options=OPTIONS, iterations=80, steps=STEPS, seed=1,
+                       runner=WordyCrashRunner(), findings_dir=out, shrink_budget=5, quiet=True, pipeline=False,
+                       fault_cap=cap)
+        log = [json.loads(ln) for ln in (out / "hard.jsonl").read_text().splitlines() if ln.strip()]
+        return summary["stats"], log, sorted(out.glob("hard-*.js"))
+
+    stats, log, reproducers = run(2)
+    assert stats["new-findings"] == 2 and stats["findings-capped"] > 2, stats
+    assert 1 <= len(reproducers) <= 2
+    assert len(log) >= 2 + stats["findings-capped"]              # every signature is in the log, shrunk or not
+    assert all(r["signature"].startswith("hard:compiled crashed: java.lang.VerifyError: Bad type in ") and r["source"] for r in log)
+
+    uncapped, _, many = run(0)
+    assert uncapped.get("findings-capped", 0) == 0 and uncapped["new-findings"] > 4 and len(many) > 2
+
+    # a difference of values carries no message: the planted bug of the tests above is not capped
+    plain = fuzz(corpus_dir=tmp_path / "corpus-plain", options=OPTIONS, iterations=80, steps=STEPS, seed=1,
+                 runner=FakeRunner(), findings_dir=tmp_path / "findings-plain", shrink_budget=5, quiet=True, fault_cap=1)
+    assert plain["stats"].get("findings-capped", 0) == 0
+
+
 @pytest.mark.slow
 def test_findings_are_shrunk_and_recorded_in_their_own_process(tmp_path: Path):
     """`shrink_process`: the loop hands a new finding to a process with its own JVM and goes on;
