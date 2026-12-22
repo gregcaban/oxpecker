@@ -1,3 +1,4 @@
+// oxpecker-expect[master-next]: equal
 // Rhino b95f75d (master, 2.0.0-SNAPSHOT): a direct call to a top-level function that recurses
 // returns the wrong value in compiled mode when the base case uses strict equality.
 //   interpreted: 3      compiled: 1

@@ -16,6 +16,11 @@ SKIP = "skip"          # fallback: excluded from comparison
 DISCARD = "discard"    # both timeout/resource: a generator problem
 
 
+# What a reason can lead with: crossver's `BASE->CAND MODE: ` when two Rhinos are compared, then
+# which of three modes stands alone (`compare_run`).
+_LEAD = r"(?:\S+->\S+ \w+: )?(?:[\w-]+ alone: |all differ: )?"
+
+
 @dataclass
 class Verdict:
     kind: str                                   # equal | hard | java-types | soft | skip | discard
@@ -38,14 +43,15 @@ class Verdict:
         if _MESSAGE_REASON.match(first):
             # An engine exception's or a thrown error's message: every digit goes, a generated name's
             # too (`"v12" is not defined`), and zero is no class of its own here.
-            return f"{self.kind}:" + re.sub(r"[0-9]+", "#", _GENERATED_CLASS.sub(r"\1#", first))
+            # (the mode `interpreted-v2` keeps its name)
+            return f"{self.kind}:" + re.sub(r"(?<!\binterpreted-v)[0-9]+", "#", _GENERATED_CLASS.sub(r"\1#", first))
         first = re.sub(r"trace\[\d+\]", "trace[]", first)
         first = re.sub(r"arg\d+", "arg", first)
         first = re.sub(r"java\[\d+\]", "java[]", first)
         first = re.sub(r"@\d+", "@", first)
         first = re.sub(r'"-?\d+"', '"#"', first)          # numeric property keys
         # The same divergence surfaces as `value` (completion) or `trace[] arg` (a probe): one class.
-        first = re.sub(r"^(\S+->\S+ \w+: )?(value|trace\[\] arg) ", r"\1diff ", first)
+        first = re.sub(r"^(" + _LEAD + r")(value|trace\[\] arg) ", r"\1diff ", first)
         # Numbers become '#', except zero: -0 vs 0 is its own class of bug.
         first = re.sub(r"(?<![A-Za-z_#])(-?)(\d+(\.\d+)?(e[+-]?\d+)?)",
                        lambda m: m.group(1) + "0" if float(m.group(2)) == 0 else "#", first)
@@ -61,8 +67,8 @@ class Verdict:
         import re
         first = (self.reasons or self.java_type_diff or [""])[0]
         # A cross-version difference (crossver) leads with `BASE->CAND MODE: `, kept: another bug class.
-        version = re.match(r"\S+->\S+ \w+: ", first)
-        pre, first = (version.group(0), first[version.end():]) if version else ("", first)
+        lead = re.match(_LEAD, first)                 # and which mode stands alone of three, kept too
+        pre, first = lead.group(0), first[lead.end():]
         m = re.match(r"(status \S+ vs \S+|thrown name|thrown value|value|trace\[\d+\]( arg\d+)?|trace length|output differs"
                      r"|java\[\d+\]|java trace length|continuations|([\w.@-]+) crashed: [\w.$]+|java types differ|error messages differ)", first)
         head = pre + (m.group(0) if m else first[:20])
@@ -90,7 +96,7 @@ class Verdict:
 
 # Reasons that carry a message: `MODE crashed: CLASS: first line` and `status A=throw vs B=ok (Error:
 # message)`, behind crossver's `BASE->CAND MODE: ` when two Rhinos are compared.
-_MESSAGE_REASON = re.compile(r"(\S+->\S+ \w+: )?(status |[\w.@-]+ crashed: )")
+_MESSAGE_REASON = re.compile(r"(" + _LEAD + r")(status |[\w.@-]+ crashed: )")
 # The class Rhino generates for a compiled script is named after the source (`case_js_17`, a
 # regression's file name), and its methods after the script's functions (`_c_f2_1`).
 _GENERATED_CLASS = re.compile(r"(org[./]mozilla[./]javascript[./]gen[./])[\w$.]+")
@@ -156,12 +162,11 @@ def compare(a: Outcome, b: Outcome, *, strict_java_types: bool = False, strict_m
         # neither mode ran the program to its end (a continuation captured across a non-JavaScript
         # frame, or captured at all in the compiled mode): the partial traces differ by construction
         return Verdict(SKIP, [f"both unsupported ({a.reason} / {b.reason})"])
-    paused = {o.mode: bool(o.continuations) for o in (a, b)}
-    if paused.get("interpreted") and not paused.get("compiled") and "unsupported" not in (a.status, b.status):
-        # the interpreter paused; the compiled mode recorded no continuation and did not report the
+    if a.mode == "interpreted" and a.continuations and not b.continuations and "unsupported" not in (a.status, b.status):
+        # the interpreter paused; the other mode (compiled code, the second interpreter) recorded no continuation and did not report the
         # refusal, so the program's own try/catch swallowed it (G42): everything after that point
         # differs by construction, like the both-unsupported case
-        return Verdict(SKIP, ["interpreted paused, compiled refusal caught by the program (continuations)"])
+        return Verdict(SKIP, [f"interpreted paused, {b.mode} refusal caught by the program (continuations)"])
     if a.status in slow or b.status in slow:
         o = a if a.status in slow else b
         return Verdict(SOFT, [f"{o.mode} {o.status} ({o.reason}) while {(b if o is a else a).mode} {(b if o is a else a).status}"])
@@ -247,11 +252,51 @@ def compare(a: Outcome, b: Outcome, *, strict_java_types: bool = False, strict_m
 
 def compare_run(run: RunResult, *, reference: str = "interpreted", strict_java_types: bool = False,
                 strict_messages: bool = False) -> Verdict:
-    """Compares every other mode against the reference; the worst verdict wins."""
+    """Compares every other mode against the reference; the worst verdict wins.
+
+    With three modes (the interpreter, the compiler and Rhino's second interpreter) a finding also
+    says which mode stands alone. When it is the second interpreter, the reasons lead with
+    `interpreted-v2 alone: `, and with `all differ: ` when no two modes agree, so those are
+    signatures of their own. When the interpreter or the compiler stands alone the reasons are
+    what the two of them give without the third mode, word for word, so a fault that is written
+    up keeps its signature; a last reason says which one it is, which two modes cannot tell."""
     ref = run.results.get(reference)
     if ref is None:
         return Verdict(SKIP, [f"no {reference} result"])
     order = {HARD: 0, JAVA_TYPES: 1, SOFT: 2, DISCARD: 3, SKIP: 4, EQUAL: 5}
+    others = [(m, o) for m, o in run.results.items() if m != reference]
+    if len(others) == 2:
+        (m1, o1), (m2, o2) = others
+        kw = dict(strict_java_types=strict_java_types, strict_messages=strict_messages)
+        v1, v2 = compare(ref, o1, **kw), compare(ref, o2, **kw)
+        level = min(order[v1.kind], order[v2.kind])
+        if level <= order[SOFT]:                      # a finding: who stands alone at its level
+
+            def agree(a: Outcome, b: Outcome, v: Verdict | None = None) -> bool:
+                """No difference of the finding's level between two modes; two modes that crash
+                with the same exception agree, though the pair of them is a finding."""
+                if a.status == "crash" and b.status == "crash":
+                    return crash_reason(replace(a, mode="")) == crash_reason(replace(b, mode=""))
+                return order[(v or compare(a, b, **kw)).kind] > level
+
+            a1, a2 = agree(ref, o1, v1), agree(ref, o2, v2)
+            both = Verdict(v1.kind if order[v1.kind] == level else v2.kind,
+                           v1.reasons + [r for r in v2.reasons if r not in v1.reasons],
+                           v1.java_type_diff + [j for j in v2.java_type_diff if j not in v1.java_type_diff],
+                           v1.first_trace_diff if v1.first_trace_diff is not None else v2.first_trace_diff)
+            if a1 and a2:                             # the three crash alike: what two modes give, and the third's line
+                return both
+            if a1 != a2:
+                alone, v = (m2, v2) if a1 else (m1, v1)
+            elif agree(o1, o2):
+                alone, v = reference, v1
+            else:
+                alone, v = None, both
+            if alone in (reference, "compiled"):
+                rest = " and ".join(m for m in run.results if m != alone)
+                return Verdict(v.kind, v.reasons + [f"{alone} alone ({rest} agree)"], v.java_type_diff, v.first_trace_diff)
+            lead = f"{alone} alone: " if alone else "all differ: "
+            return Verdict(v.kind, [lead + r for r in v.reasons], [lead + j for j in v.java_type_diff], v.first_trace_diff)
     worst: Verdict | None = None
     for mode, o in run.results.items():
         if mode == reference:
@@ -268,7 +313,7 @@ def compare_run(run: RunResult, *, reference: str = "interpreted", strict_java_t
 _shell_client = None
 
 
-def run_and_compare(source: str, *, modes: tuple[str, ...] = ("interpreted", "compiled"), strict: bool = False,
+def run_and_compare(source: str, *, modes: tuple[str, ...] | None = None, strict: bool = False,
                     quiet: bool = False, **run_kwargs) -> tuple[Verdict, RunResult]:
     """Run JavaScript source through the harness (one long-lived client per process) and compare
     the modes; prints the verdict and outcomes unless `quiet`. For the shell and the tests."""

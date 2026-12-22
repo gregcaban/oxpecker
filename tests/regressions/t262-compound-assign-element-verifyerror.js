@@ -1,3 +1,4 @@
+// oxpecker-expect[master-next]: java-types
 // Rhino b95f75d: the short-circuit compound assignment operators (`&&=`, `||=`, `??=`) all
 // compile to invalid bytecode when the assignment target is a *computed element* access on a
 // local object (`obj[p] &&= value` etc., inside a function so the operand types are locals, not
