@@ -283,8 +283,23 @@ one with planted probes and a planted bug); new probes add the entry to `corpus.
 `compact_budget`, shrunk first while it still reaches the probes a re-run reached); a hard
 verdict with an unknown signature is shrunk by `Shrinker` (G36) and recorded with
 `findings.record`. `oxpecker fuzz -o DIR [--iterations N | --seconds S] [--steps K] [--p-new P]
-[--shrink-budget N] [--compact-budget N] [--findings-dir D] [--ignore-known]` plus the
-generation options of `gen`.
+[--shrink-budget N] [--compact-budget N] [--findings-dir D] [--ignore-known] [--fault-cap N]`
+plus the generation options of `gen`.
+
+Signatures that carry a message (`harness/compare.py`). A crash's reason is `MODE crashed: CLASS:`
+and the first line of the engine exception's message; its signature masks every digit and the
+name of the class Rhino generated for the script (`org.mozilla.javascript.gen.#`), which is the
+source's name. What the JVM's verifier prints after the first line (`Location`, `Reason`,
+`Current Frame`, `Bytecode`) names the generated class and method, and with it in the signature
+one compiled crash was a signature per function name: 36 of the 71 hard records of one campaign
+of 2026-12-21 and 67 of the 102 of the next. A status difference with something thrown says what:
+`status interpreted=throw vs compiled=ok (TypeError: The object is not a string)`, digits masked;
+not beside `unsupported`, which is an expected difference. The coarse signature is unchanged
+(mode and exception class; the two statuses). Because a message can name a class, a property or
+a variable, one fault can still be several signatures, so of the new findings whose signature
+carries a message the loop shrinks `fault_cap` (3) per coarse signature in a run
+(`Verdict.message_fault`); the later ones go to `hard.jsonl` with their program, unshrunk, and
+are counted as `findings-capped`. A difference of values is not capped.
 
 Known signatures and related regressions (`oxpecker/related.py`): at start the loop runs every
 `tests/regressions/*.js` and takes their signatures (plus `tests/known_signatures.txt`) as
