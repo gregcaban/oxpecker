@@ -240,7 +240,8 @@ def compare(a: Outcome, b: Outcome, *, strict_java_types: bool = False, strict_m
     if ta.get("valueJavaTypes") != tb.get("valueJavaTypes"):
         jdiff.append(f"thrown {ta.get('valueJavaTypes')} vs {tb.get('valueJavaTypes')}")
     soft_reasons: list[str] = []
-    if a.soft != b.soft or (ta.get("message") != tb.get("message")):
+    # (a message can print an object by its Java identity: `org.mozilla.javascript.NativeArray@5a1616e5 is not a function`)
+    if a.soft != b.soft or (canon_identity(ta.get("message")) != canon_identity(tb.get("message"))):
         soft_reasons.append("error messages differ")
     if jdiff:
         # Always reported, never folded into "equal": embedders see these at the Java boundary.
