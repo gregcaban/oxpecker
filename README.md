@@ -169,9 +169,9 @@ are compared across them. `oxpecker xver FILES` does the same for files.
 *new hard finding*, once, after shrinking, and the answer says which side agrees with the spec.
 It is not asked about: a hard verdict whose signature is already known (most of them), Java-type
 and soft findings, findings over the fault cap or that the shrink process could not reproduce,
-programs it cannot run (the Java object `J`, continuations, Rhino extensions: `not-judged`), the
-`interpreted-v2` mode (it reads the `interpreted` and `compiled` results only), or any program on
-which the modes agree. `oxpecker run`, `gen --run` and `shrink` never ask it; `oxpecker judge
+programs it cannot run (the Java object `J`, continuations, Rhino extensions: `not-judged`), or
+any program on which the modes agree. With three modes the judgement also says which side the
+second interpreter is on (`interpreted-v2-wrong` when it alone disagrees with engine262). `oxpecker run`, `gen --run` and `shrink` never ask it; `oxpecker judge
 FILE...` does by hand.
 
 **The loop's flags and their defaults** (`oxpecker fuzz --help` has all of them):

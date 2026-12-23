@@ -174,7 +174,39 @@ def judge(source: str, run: Any, *, strict: bool = False, seed: int = 1, timeout
         if j is not None:
             return j
         run = run.cand                    # no mode changed between versions: judge the candidate's modes
-    return _modes(run, spec)
+    return _third(_modes(run, spec), run, spec)
+
+
+V2 = "interpreted-v2"
+
+
+def _third(j: Judgement, run: Any, spec: Outcome) -> Judgement:
+    """The judgement of the two older modes, with the side Rhino's second interpreter is on where a
+    run has it: its agreement in `agrees`, a clause in the summary, and a label of its own when it
+    is the only mode engine262 disagrees with (`interpreted-v2-wrong`) or the only one it agrees
+    with (`older-modes-wrong`). It is weighed against a mode that is right when one is, else
+    against the interpreter, on the observations in which the two differ, as the modes are."""
+    v2, i, c = run.results.get(V2), run.results.get("interpreted"), run.results.get("compiled")
+    if v2 is None or i is None or c is None or j.label in ("not-judged", "rhino-extension"):
+        return j
+    agrees = dict(j.agrees or {})
+    if not agrees:                                   # the older modes do not differ from each other
+        s = sides(i, v2, spec)
+        if s is None:                                # nor the second interpreter from them
+            return j
+        older_ok, v2_ok, keys = s
+        agrees = {"interpreted": older_ok, "compiled": older_ok, V2: v2_ok}
+        at = f" (at {', '.join(keys[:3])})"
+        if older_ok and not v2_ok:
+            return Judgement("interpreted-v2-wrong", "interpreted-v2 wrong: interpreted and compiled agree with engine262" + at, agrees, spec)
+        if v2_ok and not older_ok:
+            return Judgement("older-modes-wrong", "interpreted and compiled wrong: interpreted-v2 agrees with engine262" + at, agrees, spec)
+        return Judgement("all-wrong", "no mode agrees with engine262" + at, agrees, spec)
+    right = i if agrees.get("interpreted") else c if agrees.get("compiled") else None
+    s = sides(right if right is not None else i, v2, spec)
+    v2_ok = (right is not None) if s is None else s[1]
+    agrees[V2] = v2_ok
+    return Judgement(j.label, j.summary + f"; interpreted-v2 {'agrees' if v2_ok else 'does not agree'} with engine262", agrees, spec)
 
 
 def _modes(run: Any, spec: Outcome) -> Judgement:

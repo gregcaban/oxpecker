@@ -261,9 +261,10 @@ Labels:
 
 The label goes into the finding's jsonl record (`judge`), its reproducer header
 (`// engine262: ...`) and the loop's stats (`judged-LABEL`). `oxpecker fuzz` judges when
-`judge/` is installed (`--no-judge` turns it off), each new hard finding once, after shrinking; it
-reads the `interpreted` and `compiled` results only, so not the second interpreter's (what else it
-is not asked about: README, "Configuring a run"). `oxpecker judge FILE... [--against 1.9.2]`
+`judge/` is installed (`--no-judge` turns it off), each new hard finding once, after shrinking; with
+three modes it also says which side the second interpreter is on (labels `interpreted-v2-wrong`
+and `older-modes-wrong` when it stands alone; what the judge is not asked about: README,
+"Configuring a run"). `oxpecker judge FILE... [--against 1.9.2]`
 judges files.
 
 Measured on 2026-11-13, over the 46 regressions and seeds on 1.9.2: 16 compiled-wrong,
