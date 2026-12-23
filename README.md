@@ -47,15 +47,16 @@ source .venv/bin/activate
 ```
 
 That jar runs the default Rhino target, 1.9.2. Other targets are named in `rhino-targets.toml`
-(master at a pinned commit); `oxpecker build-harness master` builds Rhino and its harness, and
+(`master` and `master-next`, upstream at two pinned commits; the second also runs Rhino's second
+interpreter as a third mode, see [Configuring a run](#configuring-a-run)); `oxpecker build-harness master` builds Rhino and its harness, and
 `OXPECKER_RHINO=master` runs anything against it (`OXPECKER_RHINO=master pytest`,
 `OXPECKER_RHINO=master scripts/campaign.sh start ...`). `oxpecker xver FILES` compares the verdicts
 on every built target. To fuzz master with 1.9.2 as the oracle, where any mode whose outcome
 changed is a finding: `OXPECKER_RHINO=master OXPECKER_RHINO_BASELINE=1.9.2 scripts/campaign.sh start NAME HOURS`
 (or `oxpecker fuzz --against 1.9.2`).
 
-With Node 22, `npm install --prefix judge` installs engine262, which judges each new finding:
-it says which mode (or version) agrees with the spec. `oxpecker judge FILE...` judges files.
+With Node 22, `npm install --prefix judge` installs engine262, which judges each new hard finding
+of the loop: it says which mode (or version) agrees with the spec. `oxpecker judge FILE...` judges files.
 
 ## First run
 
@@ -87,7 +88,7 @@ for (let i26 = 0; i26 < 100; i26++) {
 }
 ```
 
-Run them through both modes and see the verdicts:
+Run them through the target's modes (two on the default target) and see the verdicts:
 
 ```bash
 oxpecker gen -n 50 -o runs/first --seed 1 --run
@@ -137,6 +138,73 @@ An hour runs about seven thousand programs and has so far turned up one new Rhin
 campaign; the numbers are in
 [the findings doc, section 7](docs/findings-explained.md#7-the-hour-long-campaigns).
 
+## Configuring a run
+
+What a run does is decided in four places: the Rhino target, the flags of `oxpecker fuzz`, whether
+engine262 is installed, and for a campaign the script that launches it. Nothing else changes it.
+
+**The target decides the Rhino and the modes.** `OXPECKER_RHINO=NAME` selects a target of
+`rhino-targets.toml` for a whole process; unset, it is the default.
+
+| target | Rhino | modes compared |
+|---|---|---|
+| `1.9.2` (default) | the release, from Maven Central | `interpreted`, `compiled` |
+| `master` | upstream at a pinned commit (`4c3d79b`, 2026-11-08) | `interpreted`, `compiled` |
+| `master-next` | upstream at a later pinned commit (`d98cf9da4e`, 2026-12-21) | `interpreted`, `compiled`, `interpreted-v2` |
+
+`interpreted` is Rhino's original interpreter, `compiled` its bytecode compiler, and
+`interpreted-v2` the second interpreter upstream added in December 2026. The modes are the
+target's `modes` key in `rhino-targets.toml`. `oxpecker run`, `corpus` and `diff` take `--modes`
+to override them (`debugger` is a fourth, for triage); `oxpecker fuzz` has no such flag and always
+runs the target's. With three modes a finding says which one stands alone
+([implementation guide](docs/implementation-generation-layer.md)).
+
+**Another Rhino as the oracle is off unless asked for.** `oxpecker fuzz --against BASE` (or
+`OXPECKER_RHINO_BASELINE=BASE` for `scripts/campaign.sh`) also runs every program on target BASE,
+and a mode whose outcome changed between the two is a finding. Only the modes both targets have
+are compared across them. `oxpecker xver FILES` does the same for files.
+
+**engine262 judges little, and only in the loop.** It is on when installed
+(`npm install --prefix judge`; `--no-judge` turns it off). `oxpecker fuzz` asks it about each
+*new hard finding*, once, after shrinking, and the answer says which side agrees with the spec.
+It is not asked about: a hard verdict whose signature is already known (most of them), Java-type
+and soft findings, findings over the fault cap or that the shrink process could not reproduce,
+programs it cannot run (the Java object `J`, continuations, Rhino extensions: `not-judged`), the
+`interpreted-v2` mode (it reads the `interpreted` and `compiled` results only), or any program on
+which the modes agree. `oxpecker run`, `gen --run` and `shrink` never ask it; `oxpecker judge
+FILE...` does by hand.
+
+**The loop's flags and their defaults** (`oxpecker fuzz --help` has all of them):
+
+| flag | default | what it does |
+|---|---|---|
+| `--seconds S` / `-n N` | none: one is needed to stop | how long |
+| `--seed N` | random | the same seed draws the same programs |
+| `--workers N` | 1 | N processes draw the programs. Above 1 it also turns on `--mode-jvms` (a JVM per mode, run at once) and `--shrink-process` (findings shrunk in a process of their own); each can be set separately |
+| `--class-compiler N` | 0 (off) | one compiled-mode program in N goes through `ClassCompiler` and class files |
+| `--fault-cap N` | 3 | new findings shrunk per kind of crash or thrown error in a run; later ones are recorded as found. 0: no cap |
+| `--wall-ms MS` | 1500 | a mode's time limit (`run`, `diff` and `shrink` use 5000) |
+| `--language-version V` | 200 | Rhino's language version |
+| `--against BASE` | off | the baseline, above |
+| `--judge` / `--no-judge` | on when installed | engine262, above |
+| `--ignore-known` | off | also shrink findings a regression already has. Known means: every `tests/regressions/*.js` run on the target when the loop starts, plus `tests/known_signatures.txt` |
+| `--shrink-budget`, `--source-shrink-budget` | 150, 300 | harness runs spent shrinking a finding: on its lineage, then on its source |
+| `--steps`, `--p-new`, `--max-lineage-depth`, `--rare-energy`, `--pipeline`, `--compact-budget` | 5, 0.2, 20, on, on, 0 | how programs are drawn and parents picked; leave them |
+| `-o DIR`, `--findings-dir DIR` | required; `tests/findings/` | the corpus (a second run with the same `-o` continues it) and where findings go |
+
+**Campaigns** go through `scripts/campaign.sh`, in the background, into `runs/NAME`:
+
+| command | what it runs |
+|---|---|
+| `scripts/campaign.sh long NAME [HOURS]` | the standard long run: one hour unless told, target `master-next` (three modes) unless `OXPECKER_RHINO` names another, an empty corpus, `--workers 5 --seed 11 --class-compiler 4`, the judge when installed, no baseline |
+| `scripts/campaign.sh start NAME HOURS [--fresh] [fuzz flags]` | the loop with its defaults and whatever flags are given, on the current target, seeded with the previous campaign's corpus minimised unless `--fresh` |
+| `scripts/campaign.sh status NAME`, `stop`, `extract`, `reduce` | progress and coverage, stopping, findings as files, replay and `oxpecker shrink` |
+
+`scripts/nightly.sh` is a ten-minute `oxpecker fuzz` with the defaults on the default target,
+beside the regression tests and the corpus replays. CI runs no campaign: it runs the test suite
+on `1.9.2` with engine262 installed, and on `master` and `master-next` without it, neither of
+the last two blocking a merge.
+
 ## The IL underneath
 
 Programs are not built as text. Generators and mutators are
@@ -177,7 +245,7 @@ cases that are the end of a four-step mutation lineage; `oxpecker list` prints t
 
 ## Findings
 
-Every confirmed bug is a file under `tests/regressions/` with a header that says what both modes
+Every confirmed bug is a file under `tests/regressions/` with a header that says what the modes
 do and which is right; `oxpecker diff <file>` replays it, and the test suite checks it stays
 detected on every built Rhino target; a `// oxpecker-expect[master]: equal` header records one that
 master fixed (`oxpecker xver tests/regressions` shows which).

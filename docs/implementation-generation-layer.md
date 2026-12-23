@@ -278,13 +278,14 @@ bounds the whole lineage (G49). Mutators are drawn by weight (G50) and each roun
 and rejections are summed per mutator into the run summary (G51). `LineageCache` keeps the lineages behind corpus entries for that, by
 entry id, replaying an entry loaded from disk on first use. `fuzz(corpus_dir=,
 ...)` is the loop: a fresh lineage with `p_new`, otherwise a corpus entry extended; the program
-runs in both Rhino modes through `harness_runner` (any `Runner` will do: the tests use a fake
+runs in the target's modes (two, or three on `master-next`) through `harness_runner` (any `Runner` will do: the tests use a fake
 one with planted probes and a planted bug); new probes add the entry to `corpus.jsonl` (with
 `compact_budget`, shrunk first while it still reaches the probes a re-run reached); a hard
 verdict with an unknown signature is shrunk by `Shrinker` (G36) and recorded with
 `findings.record`. `oxpecker fuzz -o DIR [--iterations N | --seconds S] [--steps K] [--p-new P]
 [--shrink-budget N] [--compact-budget N] [--findings-dir D] [--ignore-known] [--fault-cap N]`
-plus the generation options of `gen`.
+plus the generation options of `gen`; every flag with its default, and what a target, a baseline
+and the judge add, is in the README's "Configuring a run".
 
 Signatures that carry a message (`harness/compare.py`). A crash's reason is `MODE crashed: CLASS:`
 and the first line of the engine exception's message; its signature masks every digit and the

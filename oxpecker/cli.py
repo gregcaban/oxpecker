@@ -1,16 +1,21 @@
 """Command-line interface.
 
-  oxpecker run out/ tests/regressions/ run existing .js files through the harness
-  oxpecker diff case.js                where the two modes' outcomes first differ, per field
+  oxpecker run out/ tests/regressions/ run existing .js files through the harness (--modes; default: the target's)
+  oxpecker diff case.js                where two modes' outcomes first differ, per field (the first two of --modes)
   oxpecker corpus test262|rhino-jstests|rhino-mozilla [--filter PREFIX] [--limit N]   replay a corpus
   oxpecker probe [--target NAME]       refresh the Rhino capability table (per target)
   oxpecker build-harness [NAME...]     build the harness jar of Rhino targets (rhino-targets.toml)
   oxpecker xver tests/regressions/     each file's verdict on every built Rhino target, and what changed
+  oxpecker judge case.js               which side engine262 agrees with
+
+Everything runs against the Rhino target OXPECKER_RHINO names (rhino-targets.toml; default 1.9.2), in
+that target's modes.
 
   oxpecker gen -o out/ -n 50 [--seed 1]  write N generated programs (.js, .plain.js, .il) to a directory
   oxpecker gen -o out/ -n 50 --run     ... and run them through the harness
   oxpecker gen -o out/ -n 50 --evolve 4  ... each case the end of a 4-step mutation lineage
   oxpecker fuzz -o runs/c1 --seconds 600  the loop: coverage corpus of lineages, findings shrunk and recorded
+                                       (--workers N, --against BASE, --no-judge, ...: README, "Configuring a run")
   oxpecker shrink finding.js           statement-level shrinking of a reproducer (writes finding.min.js)
   oxpecker cmin runs/c1/corpus -o runs/c2/corpus   minimise a corpus (smallest entry per probe) to seed the next run
   oxpecker related findings/          which checked-in regressions each finding probably connects to
