@@ -27,7 +27,7 @@ master), 6 only on master, and 3 differently on each.
 
 | brief | as built | why |
 |---|---|---|
-| three modes incl. `debugger` in every run | interpreted + compiled; `debugger` available via `--modes` | user decision; triage only |
+| three modes incl. `debugger` in every run | interpreted + compiled; `debugger` available via `--modes`; since 2026-12-22 a target can list its modes, and `master-next` adds `interpreted-v2`, Rhino's second interpreter (README, "Configuring a run") | user decision; triage only |
 | Java interop out of scope for v1 | in: `J` host object (`JavaProbe`), `java-interop` generators, Java leaf types recorded everywhere | this is where embedders see numeric divergences |
 | continuations out of scope | in: `__pause()` host function, `continuations` toggle | interpreter-only feature = mode difference |
 | Java-type differences folded into "soft" | own verdict kind `java-types`, always reported, deduplicated, own property test | user: "don't discard it"; also: don't make it the only thing |
@@ -200,7 +200,7 @@ release breaks signatures again.
 `oxpecker xver PATH...` runs files on every built target and prints each verdict and what changed
 against the first: `fixed on master`, `new on master`, `changed`. `--write-headers` adds the
 `oxpecker-expect[TARGET]` lines a reproducer needs after a deliberate bump of a pinned commit. The
-test suite runs the reproducers on every built target, and CI runs the whole suite on master as
+test suite runs the reproducers on every built target, and CI runs the whole suite on master and master-next as
 well, without blocking a merge.
 
 **The last release as an oracle** (`oxpecker/crossver.py`). `oxpecker fuzz --against 1.9.2`, under
@@ -261,7 +261,10 @@ Labels:
 
 The label goes into the finding's jsonl record (`judge`), its reproducer header
 (`// engine262: ...`) and the loop's stats (`judged-LABEL`). `oxpecker fuzz` judges when
-`judge/` is installed (`--no-judge` turns it off). `oxpecker judge FILE... [--against 1.9.2]`
+`judge/` is installed (`--no-judge` turns it off), each new hard finding once, after shrinking; with
+three modes it also says which side the second interpreter is on (labels `interpreted-v2-wrong`
+and `older-modes-wrong` when it stands alone; what the judge is not asked about: README,
+"Configuring a run"). `oxpecker judge FILE... [--against 1.9.2]`
 judges files.
 
 Measured on 2026-11-13, over the 46 regressions and seeds on 1.9.2: 16 compiled-wrong,

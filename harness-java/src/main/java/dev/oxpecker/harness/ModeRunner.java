@@ -68,6 +68,11 @@ final class ModeRunner {
 
     private Outcome runOnThisThread(Request req, Mode mode) {
         Outcome o = Outcome.of(mode, Outcome.OK);
+        if (!mode.available()) {
+            o.status = Outcome.UNSUPPORTED;
+            o.reason = "evaluator";
+            return o;
+        }
         Host host = new Host();
         try (Context cx = factory.enterContext()) {
             mode.configure(cx);
@@ -86,7 +91,7 @@ final class ModeRunner {
             // No LiveConnect, no shared state: a fresh scope per case and per mode.
             Object scope = Scopes.newTopLevel(cx);
             ScriptableObject global = Scopes.globalThis(scope);
-            host.install(cx, scope, req.seed());
+            host.install(cx, scope, req.seed(), mode.evaluator);
 
             String src = req.source;
             int line = 1;
@@ -115,6 +120,7 @@ final class ModeRunner {
                     return o;
                 }
                 o.compiledActually = wasCompiled(script, mode);
+                o.evaluator = RhinoCompat.evaluatorOf(script);
                 if (mode == Mode.COMPILED && Boolean.FALSE.equals(o.compiledActually)) {
                     o.status = Outcome.FALLBACK;
                     return o;
@@ -175,6 +181,17 @@ final class ModeRunner {
                     return o;
                 }
                 return crash(o, e);
+            } catch (UnsupportedOperationException e) {
+                // The second interpreter says so itself where it has no continuations yet
+                // ("Haven't implemented all the continuations stuff"): as in compiled code, a
+                // mode that does not have the feature, not a crash.
+                if (String.valueOf(e.getMessage()).contains("ontinuation")) {
+                    o.status = Outcome.UNSUPPORTED;
+                    o.reason = "continuations";
+                    o.engineException = Outcome.describe(e);
+                    return o;
+                }
+                return crash(o, e);
             } catch (RuntimeException | LinkageError | AssertionError e) {
                 // Anything else out of Rhino is an engine bug (VerifyError, NPE in codegen, ...).
                 return crash(o, e);
@@ -202,11 +219,15 @@ final class ModeRunner {
      * Runs the script; with continuations requested and an interpreted script, runs it through
      * executeScriptWithContinuations and resumes each captured continuation with the paused
      * value, logging every round. A compiled script runs plainly: its __pause() calls fail
-     * inside Rhino, which the normal exception classification reports.
+     * inside Rhino, which the normal exception classification reports. So does a script of the
+     * second interpreter: Context.executeScriptWithContinuations takes the original
+     * interpreter's scripts only (it checks for an InterpreterData and throws
+     * IllegalArgumentException otherwise, upstream d98cf9da4e).
      */
     private static Object execute(Context cx, Object scope, ScriptableObject global, Script script,
             Request req, Host host, Outcome o) {
-        if (!req.continuations() || !Boolean.FALSE.equals(o.compiledActually)) {
+        if (!req.continuations() || !Boolean.FALSE.equals(o.compiledActually)
+                || RhinoCompat.INTERPRETER_V2.equals(o.evaluator)) {
             return Scopes.exec(script, cx, scope, global);
         }
         org.mozilla.javascript.ContinuationPending pending;

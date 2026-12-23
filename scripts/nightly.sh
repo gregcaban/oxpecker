@@ -1,6 +1,6 @@
 #!/bin/sh
-# Local "nightly": regression check, a differential-testing campaign, corpus replays. (The inspector
-# export was removed with the old generation layer on 2026-10-25 and is not back yet.)
+# Local "nightly": regression check, a ten-minute differential-testing campaign (`oxpecker fuzz` with
+# its defaults on the default target: README, "Configuring a run"), the inspector export, corpus replays.
 # Usage: scripts/nightly.sh [examples] [out-dir]      (defaults: 2000, runs/nightly-<date>)
 set -u
 cd "$(dirname "$0")/.."

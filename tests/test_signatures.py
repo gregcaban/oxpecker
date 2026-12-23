@@ -98,7 +98,12 @@ def test_a_regressions_signature_does_not_depend_on_what_its_file_is_called(harn
         own = compare_run(harness.run(source, source_name=path.name))
         other = compare_run(harness.run(source, source_name="case.js"))
         if own.signature() != other.signature():
-            differing.append((path.name, own.signature(), other.signature()))
+            # Not the name's doing when the program does not run the same twice under one name: a
+            # regression that exhausts memory (a string doubled until Rhino overflows) ended another
+            # way in one mode of one run on CI's smaller machine (2026-12-23, three modes).
+            again = compare_run(harness.run(source, source_name=path.name))
+            if again.signature() == own.signature():
+                differing.append((path.name, own.signature(), other.signature()))
         for v in (own, other):
             assert "\n" not in v.signature() and "javascript/gen/" not in v.signature(), (path.name, v.signature())
     assert not differing, differing

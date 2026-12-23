@@ -137,7 +137,7 @@ where it lives, `docs/repl-tutorial.md` shows it from a shell.
 - **Probes (coverage)**: JaCoCo probe ids in Rhino the harness reports per run; *new probes*
   are those no earlier run reached. Not the same as the `__probe` calls in the source.
 - **Runner / Observation** (`fuzz.Runner`, `Observation`): the function the loop calls to run
-  a lineage's program in both modes, and what it returns: the verdict, the run, the new
+  a lineage's program in the target's modes, and what it returns: the verdict, the run, the new
   probes. Tests use a fake runner with planted probes and a planted bug.
 - **Fresh** vs **extended**: each iteration draws a brand-new lineage with probability
   `p_new`, otherwise extends a corpus entry.

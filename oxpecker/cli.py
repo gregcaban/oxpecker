@@ -1,16 +1,21 @@
 """Command-line interface.
 
-  oxpecker run out/ tests/regressions/ run existing .js files through the harness
-  oxpecker diff case.js                where the two modes' outcomes first differ, per field
+  oxpecker run out/ tests/regressions/ run existing .js files through the harness (--modes; default: the target's)
+  oxpecker diff case.js                where two modes' outcomes first differ, per field (the first two of --modes)
   oxpecker corpus test262|rhino-jstests|rhino-mozilla [--filter PREFIX] [--limit N]   replay a corpus
   oxpecker probe [--target NAME]       refresh the Rhino capability table (per target)
   oxpecker build-harness [NAME...]     build the harness jar of Rhino targets (rhino-targets.toml)
   oxpecker xver tests/regressions/     each file's verdict on every built Rhino target, and what changed
+  oxpecker judge case.js               which side engine262 agrees with
+
+Everything runs against the Rhino target OXPECKER_RHINO names (rhino-targets.toml; default 1.9.2), in
+that target's modes.
 
   oxpecker gen -o out/ -n 50 [--seed 1]  write N generated programs (.js, .plain.js, .il) to a directory
   oxpecker gen -o out/ -n 50 --run     ... and run them through the harness
   oxpecker gen -o out/ -n 50 --evolve 4  ... each case the end of a 4-step mutation lineage
   oxpecker fuzz -o runs/c1 --seconds 600  the loop: coverage corpus of lineages, findings shrunk and recorded
+                                       (--workers N, --against BASE, --no-judge, ...: README, "Configuring a run")
   oxpecker shrink finding.js           statement-level shrinking of a reproducer (writes finding.min.js)
   oxpecker cmin runs/c1/corpus -o runs/c2/corpus   minimise a corpus (smallest entry per probe) to seed the next run
   oxpecker related findings/          which checked-in regressions each finding probably connects to
@@ -48,7 +53,7 @@ def run_paths(paths: list[Path], args: argparse.Namespace) -> dict[str, Any]:
     if not files:
         print("no .js files found", file=sys.stderr)
         return {}
-    modes = tuple(args.modes.split(","))
+    modes = _modes(args)
     counts: Counter[str] = Counter()
     status_counts: dict[str, Counter[str]] = {m: Counter() for m in modes}
     findings: list[tuple[Path, str]] = []
@@ -129,7 +134,7 @@ def cmd_corpus(args: argparse.Namespace) -> int:
     out_dir = Path(args.out) if args.out else None
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
-    modes = tuple(args.modes.split(","))
+    modes = _modes(args)
     counts: Counter[str] = Counter()
     status_counts: dict[str, Counter[str]] = {m: Counter() for m in modes}
     sigs: Counter[str] = Counter()
@@ -189,7 +194,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     from .harness.compare import compare_run
 
     path = Path(args.path)
-    modes = tuple(args.modes.split(","))
+    modes = _modes(args)
     with HarnessClient(quiet=True) as client:
         run = client.run(path.read_text(encoding="utf-8"), modes=modes, language_version=args.language_version,
                          strict=args.strict, id=path.stem, source_name=path.name, wall_ms=args.wall_ms)
@@ -212,6 +217,12 @@ def cmd_diff(args: argparse.Namespace) -> int:
         else:
             _show_diff(field, json.dumps(x) if isinstance(x, dict) else str(x), json.dumps(y) if isinstance(y, dict) else str(y), modes, ctx=args.context)
     return 0
+
+
+def _modes(args: argparse.Namespace) -> tuple[str, ...]:
+    """--modes, else the current target's modes."""
+    from . import targets
+    return tuple(args.modes.split(",")) if args.modes else targets.modes()
 
 
 def _show_diff(label: str, x: str, y: str, modes: tuple[str, ...], ctx: int = 60) -> None:
@@ -679,7 +690,7 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
 
 
 def _add_run_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--modes", default="interpreted,compiled")
+    p.add_argument("--modes", help="comma-separated; default: the target's (interpreted,compiled, and interpreted-v2 where Rhino has it)")
     p.add_argument("--language-version", type=int, default=200, help="Rhino language version: 200=ES6, 250=ECMASCRIPT")
     p.add_argument("--wall-ms", type=int, default=5000)
     p.add_argument("--strict-java-types", action="store_true",

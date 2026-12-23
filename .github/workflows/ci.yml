@@ -57,11 +57,16 @@ jobs:
           retention-days: 7
 
   master:
-    name: Rhino master (the pinned commit in rhino-targets.toml)
+    # master-next is upstream with the second interpreter: its tests run every program in three modes.
+    name: Rhino ${{ matrix.target }} (the pinned commit in rhino-targets.toml)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # Master is a moving target: what it fixes or breaks shows here, and does not block a merge.
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [master, master-next]
     steps:
       - uses: actions/checkout@v4
 
@@ -81,11 +86,11 @@ jobs:
       - name: Install oxpecker
         run: pip install -e '.[dev]'
 
-      - name: Build Rhino master and its harness jar
-        run: oxpecker build-harness master
+      - name: Build Rhino ${{ matrix.target }} and its harness jar
+        run: oxpecker build-harness ${{ matrix.target }}
 
-      - name: Run the tests on master
+      - name: Run the tests on ${{ matrix.target }}
         env:
-          OXPECKER_RHINO: master
+          OXPECKER_RHINO: ${{ matrix.target }}
           OXPECKER_JAVA: ${{ env.JAVA_HOME }}/bin/java
         run: pytest -q

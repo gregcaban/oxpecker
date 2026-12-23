@@ -36,6 +36,11 @@ def test_expectation_headers_per_target_win_over_the_general_one():
     assert targets.expected_kind(src, "master") == "equal"
     assert targets.expected_kind(src, "1.9.2") == "java-types"
     assert targets.expected_kind("var x = 1;\n", "master") == "hard"
+    # master-next is a later commit of master (`expect-as`): master's line holds there, its own wins
+    assert targets.get("master-next").expect_as == "master"
+    assert targets.expected_kind(src, "master-next") == "equal"
+    assert targets.expected_kind("// oxpecker-expect[master-next]: hard\n" + src, "master-next") == "hard"
+    assert targets.expected_kind("// oxpecker-expect[1.9.2]: equal\nvar x;\n", "master-next") == "hard"
     # only the leading comment lines count
     assert targets.expected_kind("var x;\n// oxpecker-expect[master]: equal\n", "master") == "hard"
 

@@ -71,6 +71,8 @@ class Target:
     maven: str | None = None                          # a version on Maven Central
     git: str | None = None                            # or a repository and a commit in it
     ref: str | None = None
+    modes: tuple[str, ...] | None = None               # the modes a run compares on this target; None: MODES
+    expect_as: str | None = None                      # the target whose expectation headers hold here too, unless it has its own
 
     @property
     def version(self) -> str:
@@ -85,7 +87,8 @@ class Target:
 
 def registry() -> tuple[str, dict[str, Target]]:
     data = tomllib.loads(REGISTRY.read_text(encoding="utf-8"))
-    targets = {name: Target(name, **spec) for name, spec in data.get("targets", {}).items()}
+    targets = {name: Target(name, **{k.replace("-", "_"): tuple(v) if isinstance(v, list) else v for k, v in spec.items()})
+               for name, spec in data.get("targets", {}).items()}
     return data["default"], targets
 
 
@@ -96,6 +99,17 @@ def default() -> str:
 def current() -> str:
     """The target this process runs against: OXPECKER_RHINO, else the registry's default."""
     return os.environ.get(ENV) or default()
+
+
+MODES = ("interpreted", "compiled")                   # what every Rhino has
+
+
+def modes(name: str | None = None) -> tuple[str, ...]:
+    """The modes a run compares on a target (the current one when not named): the interpreter
+    and the compiler, and Rhino's second interpreter (`interpreted-v2`) where rhino-targets.toml
+    lists it for a target whose Rhino has one."""
+    known = registry()[1].get(name or current())
+    return known.modes if known and known.modes else MODES
 
 
 def get(name: str) -> Target:
@@ -166,8 +180,12 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str], quiet: bool) -> None:
 def expected_kind(source: str, target: str, default_kind: str = "hard") -> str:
     """The verdict kind a checked-in reproducer expects on a target, from its leading comment
     lines: `// oxpecker-expect: KIND` for every target, `// oxpecker-expect[NAME]: KIND` for one
-    (which wins). Without either: `default_kind`, a finding."""
-    general = specific = None
+    (which wins). A target with `expect-as = "OTHER"` in rhino-targets.toml (a later commit of the
+    same branch) takes OTHER's line where it has none of its own, so only what changed between the
+    two needs a header. Without any: `default_kind`, a finding."""
+    general = specific = inherited = None
+    known = registry()[1].get(target)
+    parent = known.expect_as if known else None
     for line in source.splitlines():
         s = line.strip()
         if not s.startswith("//"):
@@ -176,6 +194,8 @@ def expected_kind(source: str, target: str, default_kind: str = "hard") -> str:
             name, kind = s.split("oxpecker-expect[", 1)[1].split("]:", 1)
             if name.strip() == target:
                 specific = kind.strip()
+            elif parent and name.strip() == parent:
+                inherited = kind.strip()
         elif "oxpecker-expect:" in s:
             general = s.split("oxpecker-expect:", 1)[1].strip()
-    return specific or general or default_kind
+    return specific or inherited or general or default_kind

@@ -89,3 +89,37 @@ def test_a_version_change_engine262_agrees_with_is_a_fix():
         j = judge.judge(src, c.run(src))
     assert j.label == "fix" and j.agrees == {"1.9.2/interpreted": False, "interpreted": True,
                                              "1.9.2/compiled": False, "compiled": True}
+
+
+def _run(**values):
+    from oxpecker.harness.client import RunResult
+    return RunResult("t", {m.replace("_", "-"): Outcome(mode=m.replace("_", "-"), status="ok", value=v) for m, v in values.items()})
+
+
+def test_the_second_interpreter_is_weighed_with_the_modes():
+    """Where a run has Rhino's second interpreter, the judgement says which side it is on; two
+    modes are judged as before."""
+    from oxpecker.judge import _modes, _third
+    spec = Outcome(mode="engine262", status="ok", value="1")
+
+    def judged(**values):
+        run = _run(**values)
+        return _third(_modes(run, spec), run, spec)
+
+    two = judged(interpreted="1", compiled="2")
+    assert two.label == "compiled-wrong" and two.agrees == {"interpreted": True, "compiled": False}
+    j = judged(interpreted="1", compiled="2", interpreted_v2="1")
+    assert j.label == "compiled-wrong" and j.agrees == {"interpreted": True, "compiled": False, "interpreted-v2": True}
+    assert j.summary.endswith("interpreted-v2 agrees with engine262")
+    j = judged(interpreted="2", compiled="1", interpreted_v2="2")
+    assert j.label == "interpreted-wrong" and j.agrees["interpreted-v2"] is False
+    j = judged(interpreted="1", compiled="2", interpreted_v2="3")
+    assert j.label == "compiled-wrong" and j.agrees["interpreted-v2"] is False
+    # the older modes agree with each other: the second interpreter alone, right or wrong
+    j = judged(interpreted="1", compiled="1", interpreted_v2="2")
+    assert j.label == "interpreted-v2-wrong" and j.agrees == {"interpreted": True, "compiled": True, "interpreted-v2": False}
+    j = judged(interpreted="2", compiled="2", interpreted_v2="1")
+    assert j.label == "older-modes-wrong" and j.agrees["interpreted-v2"] is True
+    j = judged(interpreted="2", compiled="2", interpreted_v2="3")
+    assert j.label == "all-wrong" and not any(j.agrees.values())
+    assert judged(interpreted="1", compiled="1", interpreted_v2="1").label == "inconclusive"
