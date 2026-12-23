@@ -278,6 +278,11 @@ def compare_run(run: RunResult, *, reference: str = "interpreted", strict_java_t
                 with the same exception agree, though the pair of them is a finding."""
                 if a.status == "crash" and b.status == "crash":
                     return crash_reason(replace(a, mode="")) == crash_reason(replace(b, mode=""))
+                if "crash" not in (a.status, b.status) and any(o.status == "unsupported" and o.reason == "continuations" for o in (a, b)):
+                    # the expected difference (a mode without continuations beside one that ran on):
+                    # it does not make that mode a party to another mode's fault, which would give a
+                    # written-up compiled crash a signature of its own in every program that pauses
+                    return True
                 return order[(v or compare(a, b, **kw)).kind] > level
 
             a1, a2 = agree(ref, o1, v1), agree(ref, o2, v2)
@@ -285,8 +290,8 @@ def compare_run(run: RunResult, *, reference: str = "interpreted", strict_java_t
                            v1.reasons + [r for r in v2.reasons if r not in v1.reasons],
                            v1.java_type_diff + [j for j in v2.java_type_diff if j not in v1.java_type_diff],
                            v1.first_trace_diff if v1.first_trace_diff is not None else v2.first_trace_diff)
-            if a1 and a2:                             # the three crash alike: what two modes give, and the third's line
-                return both
+            if a1 and a2:                             # the three crash alike, or differ only in having continuations:
+                return both                           # what two modes give, and the third's line
             if a1 != a2:
                 alone, v = (m2, v2) if a1 else (m1, v1)
             elif agree(o1, o2):

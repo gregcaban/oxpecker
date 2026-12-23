@@ -99,7 +99,13 @@ def test_continuations_in_three_modes_are_the_expected_difference_of_two():
     no = [Outcome(mode=m, status="unsupported", reason="continuations") for m in ("compiled", V2)]
     v = compare_run(run(paused, *no))
     assert v.signature() == "hard:status interpreted=ok vs compiled=unsupported(continuations)"     # tests/known_signatures.txt
-    assert v.reasons[-1] == "interpreted alone (compiled and interpreted-v2 agree)"
+    assert v.reasons == ["status interpreted=ok vs compiled=unsupported(continuations)",
+                         "status interpreted=ok vs interpreted-v2=unsupported(continuations)"]
+    # compiled code crashes in a program that pauses: the compiler alone, under its written-up signature
+    crash = Outcome(mode="compiled", status="crash", engineException={"clazz": "java.lang.VerifyError", "message": "Bad type on operand stack\nmore"})
+    v = compare_run(run(ok("interpreted"), crash, no[1]))
+    assert v.signature() == "hard:compiled crashed: java.lang.VerifyError: Bad type on operand stack"
+    assert v.reasons[-1] == "compiled alone (interpreted and interpreted-v2 agree)"
     # a refusal the program caught, in the second interpreter as in compiled code: not compared
     assert compare_run(run(paused, ok("compiled", "2"), ok(V2, "3"))).kind == SKIP
 

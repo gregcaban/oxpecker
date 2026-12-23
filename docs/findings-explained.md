@@ -69,6 +69,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
 | 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator`; through a `yield*`, an `InternalError` no `catch` sees | compiled |
 | 5.15 Numeric keys in object patterns | a fractional or large key is cut to an int; a numeric key is not left out of the rest element (master). No reproducer file: the modes agree | neither |
+| 5.16 The second interpreter (`master-next`) | an integer literal is a `Double` at the Java boundary; the stack-depth limit is not kept | the other two modes (Java types: neither, by 3.6) |
 | 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype, a Symbol as the computed key of an object pattern with a rest element | compiled; interpreted; neither; neither; compiled |
 
 ## 3. Compiled mode's integer typing
@@ -879,6 +880,60 @@ in a destructuring assignment; `0x10` and `1e3` are whole and read the right one
 numeric key is not added to the keys the rest element leaves out, as a name or a string key
 is, so the property that was taken out by name is in the rest object as well.
 
+### 5.16 The second interpreter (target `master-next`)
+
+Upstream has two interpreters since 2026-12-20. Target `master-next` (upstream `d98cf9da4e`)
+runs every program a third way, in mode `interpreted-v2`, and a finding says which of the
+three modes stands alone (`docs/implementation-generation-layer.md`). What the second
+interpreter did with the regressions, with 300 generated programs (seeds 1 to 300) and with a
+27-minute campaign of 54,135 programs (2026-12-22 and 23):
+
+- **It stands alone on no hard verdict.** Not in the 300 programs, and not in the campaign:
+  the two hard signatures of the campaign that name it alone do not show again when the
+  program runs in one JVM (the next point).
+- **It shares some of the original interpreter's faults and not others.** Of the regressions
+  that are still a mode difference on `master-next`, the second interpreter gives compiled
+  code's answer on four where the interpreter is wrong (`apply` into a rest parameter, both
+  forms of 5.2; object spread of a number, 5.12; `this` under continuations, 5.14), and the
+  interpreter's wrong answer on two (`return()` into a `finally` that yields, 5.13; the
+  re-entrant generator `next()` of 5.2, the same failed assertion). The `super` family of 5.1
+  is equal on master already and says nothing about it. Where both older modes crash in the
+  runtime (5.5) it crashes with them.
+- **An integer literal reaches Java as a `Double`.** `var n = 1; __probe("p", n)` passes
+  `java.lang.Integer` from the original interpreter and from compiled code and
+  `java.lang.Double` from the second interpreter
+  (`master-next-interpreted-v2-integer-literal-is-a-double.js`, cut from 45 lines to 2 by
+  `oxpecker shrink`). A value Rhino computes as an int (`"ab".length`) is an `Integer` in all
+  three. JavaScript sees no difference; a Java embedder that casts does. Since nearly every
+  generated program hands an integer to a probe, this is most of what the mode differs in: of
+  the 300 programs, it stood alone on a Java type in 10 and all three modes differed in Java
+  types in 68 (compiled code has its own `Integer` for `Double`, 3.6). The cause is not read.
+- **It does not keep to `Context.setMaximumInterpreterStackDepth`.** With the limit at 20,000
+  frames the original interpreter throws `Exceeded maximum stack depth` at 20,000 and the
+  second interpreter recurses 25,000 deep. `CallFrameV2` has the same check as `CallFrame`; why
+  it does not fire is not read. In the harness an unbounded recursion ends at the instruction
+  limit there, a timeout where the other two modes report the stack, and the verdict is
+  discarded as before.
+- **It has no continuations.** `Context.executeScriptWithContinuations` takes the original
+  interpreter's scripts only (it checks for an `InterpreterData`), so a pause is
+  `unsupported(continuations)` in the second interpreter as in compiled code: the expected
+  difference of 5.6, with the same signatures.
+
+Not Rhino faults, met on the way: a thrown error's message that prints an object by its Java
+identity made any two modes differ softly (the comparison canonicalises messages now); and
+with a JVM per mode, a program that prints the members of a Java object in Rhino's order can
+differ between the JVMs and not between the modes (two hard signatures and a soft one in the
+campaign: `nan` before `stringArray` in one process, after it in another, and the candidates
+of an ambiguous overload). Such a record is equal when re-run in one JVM, which is what
+`oxpecker shrink` does first.
+
+What moving from `master` to `master-next` changed for the two older modes: of the 61
+regressions, 4 are fixed upstream (the `Date` assertion and the Proxy descriptor
+`NullPointerException` of 5.5, the direct recursive call of 3.1, the object rest over a Proxy
+with a Symbol key of 5.2), 2 went from a crash or a throw to a Java type difference only (the
+`VerifyError` on `obj[p] &&= v` of 5.3, the Symbol computed key of 5.14), and a regexp literal
+in a class file no longer fails. The other 55 behave as on `master`.
+
 ## 6. Where the findings came from, and what is left unsorted
 
 | source | findings |
@@ -901,6 +956,7 @@ is, so the property that was taken out by name is in the rest object as well.
 | `oxpecker fuzz` on master, 27-minute campaigns with the new generators, 2026-12-04 and 07 | 5.5 `padStart`, 5.12; triaged later: 5.8 third form, 5.13 second form, 5.14 strictness and the Java map iterator prototype |
 | `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
 | `oxpecker gen --run` on master, 300 programs the day parameter patterns were first drawn, 2026-12-20 | 5.3 computed key with a rest element; 5.15, read off the parser while reducing it |
+| `oxpecker gen --run` and `oxpecker fuzz` on master-next with three modes, 2026-12-22 and 23 | 5.16: the second interpreter's `Double` for an integer literal, its stack depth; no hard verdict of its own |
 | `oxpecker fuzz` on master, 27-minute campaigns with parameter patterns and the compiled-code constructs, 2026-12-21 | 5.14 Symbol computed key with a rest element. The other signatures are not triaged: 36 of the 71 hard records of the first and 67 of the 102 of the second are the crash of 5.3's last row, one signature per generated method name |
 
 Everything still under `tests/findings/` maps to a family above:

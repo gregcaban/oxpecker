@@ -1626,7 +1626,53 @@ run: `compiled=throw (TypeError: Cannot convert BigInt to a number)`,
 `interpreted=throw (InternalError: Invalid JavaScript value of type org.mozilla.javascript.EcmaError)`,
 which were one signature each way before.
 
+**The third mode (2026-12-22 and 23).** Target `master-next` (upstream `d98cf9da4e`) with
+Rhino's second interpreter as mode `interpreted-v2`; the harness and verdict sides are in
+`docs/implementation-generation-layer.md`, what it found in `docs/findings-explained.md`
+section 5.16. One campaign, `runs/gen-cov-i-new`: 27 minutes from an empty corpus, seed 11,
+five generator processes, a JVM per mode (three), no class files, on a quiet machine.
+
+| | `master`, two modes (`gen-cov-e-new`) | `master-next`, three modes (`gen-cov-i-new`) |
+|---|---|---|
+| lines | 58.9 % (30,350 of 51,528) | 63.8 % (34,412 of 53,925) |
+| branches | 52.7 % | 55.2 % (16,372 of 29,651) |
+| programs run | 61,203 (37.7 a second) | 54,135 (33.3 a second) |
+| corpus entries | 2,406 | 2,315 |
+| hard records | 71 | 30 |
+| new findings | 66 | 18 (4 recorded as found) |
+
+The two columns differ in the Rhino commit, in the mode and in the signature change above, so
+only the right one's own numbers are claims. The second interpreter's classes, which no run
+reached before:
+
+| group | lines run |
+|---|---|
+| `interpreterv2.instruction` | 1,945 of 2,490 (78.1 %) |
+| `interpreterv2` | 1,258 of 1,684 (74.7 %) |
+| `interpreterv2.operand` | 112 of 191 (58.6 %) |
+| `InterpreterV2` | 199 of 287 |
+| `CallFrameV2` | 160 of 185 |
+| together | 3,674 of 4,837 (76.0 %) |
+
+A third run per program cost 12 % of the programs a second, not a third, because each mode
+has its own JVM and they run at once. By which mode stands alone, the 30 hard records are: the
+compiler or the interpreter alone, under their two-mode signatures, 26; the second interpreter
+alone 2, which are not its faults (the order of a Java object's members differs between two
+JVMs; equal in one); all differing 2, a written-up compiled crash in a program that pauses,
+which no longer gets a signature of its own (a mode without continuations is not a party to
+another mode's fault). 496 Java-type signatures name the second interpreter or all three, one
+cause as far as read (an integer literal is a `Double` there).
+
 ## 27. Open items
+
+- The second interpreter was run for 27 minutes once. Its two differences (5.16) are not read
+  in Rhino's source. `master-next` is pinned at `d98cf9da4e`; move it with
+  `oxpecker xver --targets OLD,NEW tests/regressions` each time, while upstream changes that code.
+- The Java-type log on `master-next` is 496 signatures for one cause; a signature that named
+  which mode gives which type, and not the whole list of types, would make it a handful.
+- With a JVM per mode, a program that prints a Java object's members in Rhino's order can
+  differ between the JVMs and not the modes. Re-running a finding in one JVM before it is
+  recorded would sort those out (the shrink process has one JVM and already re-runs it).
 
 - The findings of the December campaigns are triaged (`docs/findings-explained.md` §7): the 49
   hard and 10 soft signatures of the hour-long one of 2026-12-08, and the 48 hard and 9 soft of

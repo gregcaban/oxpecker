@@ -301,6 +301,25 @@ carries a message the loop shrinks `fault_cap` (3) per coarse signature in a run
 (`Verdict.message_fault`); the later ones go to `hard.jsonl` with their program, unshrunk, and
 are counted as `findings-capped`. A difference of values is not capped.
 
+Modes and targets. A target in `rhino-targets.toml` may list `modes` (`targets.modes()`): what a
+client runs unless told, and the default of the CLI's `--modes`. `master-next` lists three, the
+interpreter, the compiler and `interpreted-v2`, Rhino's second interpreter; every other target
+runs the first two. `expect-as = "master"` gives a target another's `oxpecker-expect[...]`
+headers where a regression has none of its own. The harness selects the evaluation method by
+name (`RhinoCompat.select`), reports the one a script really came from (`Outcome.evaluator`:
+`Interpreter`, `InterpreterV2`, `Compiler`), and answers a mode its Rhino does not have with
+`unsupported`, reason `evaluator`. With three modes `compare_run` says which stands alone at
+the finding's level: reasons lead with `interpreted-v2 alone: ` or `all differ: `, signatures
+of their own; when the interpreter or the compiler stands alone the reasons and so the
+signature are what two modes give, and a last reason names it (`compiled alone (interpreted
+and interpreted-v2 agree)`). Modes that crash with the same exception agree, and a mode that
+is `unsupported(continuations)` is not a party to another mode's fault.
+
+The source shrinker (`oxpecker/shrink.py`, `oxpecker shrink FILE`, and the loop's second pass)
+deletes top-level statements, single lines, and single arguments of a probe, and repeats while
+one of the passes took something off: a probe names every variable it prints, so their
+declarations can go only after the arguments have.
+
 Known signatures and related regressions (`oxpecker/related.py`): at start the loop runs every
 `tests/regressions/*.js` and takes their signatures (plus `tests/known_signatures.txt`) as
 known; an exact match is logged, not shrunk. Everything else is a new finding, and its
