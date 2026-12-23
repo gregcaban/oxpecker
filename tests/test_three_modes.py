@@ -116,6 +116,13 @@ def test_a_timeout_in_the_second_interpreter_alone_is_soft_and_says_so():
     assert v.kind == SOFT and v.reasons == ["interpreted-v2 alone: interpreted-v2 timeout (instructions) while interpreted ok"]
 
 
+def test_a_slow_interpreter_is_alone_though_the_other_two_differ_in_a_java_type():
+    slow = Outcome(mode="interpreted", status="timeout", reason="instructions")
+    v = compare_run(run(slow, ok("compiled", valueJavaTypes="Integer"), ok(V2, valueJavaTypes="Double")))
+    assert v.kind == SOFT
+    assert v.reasons == ["interpreted timeout (instructions) while compiled ok", "interpreted alone (compiled and interpreted-v2 agree)"]
+
+
 def test_the_modes_of_a_target_come_from_the_registry():
     assert targets.modes("master") == targets.modes("1.9.2") == ("interpreted", "compiled")
     assert targets.modes("master-next") == ("interpreted", "compiled", V2)

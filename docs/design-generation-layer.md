@@ -1663,9 +1663,23 @@ which no longer gets a signature of its own (a mode without continuations is not
 another mode's fault). 496 Java-type signatures name the second interpreter or all three, one
 cause as far as read (an integer literal is a `Double` there).
 
+The standard long run (`scripts/campaign.sh long`, `runs/v2-long-2026-12-23`: an hour on
+`master-next`, three modes, seed 11, five generator processes, a JVM per mode, one compiled
+program in four through class files; another project used one core throughout, so the rate is
+not comparable): 103,324 programs (28.7 a second), 64.9 % of lines (35,003 of 53,925) and
+56.6 % of branches, against 63.8 % and 55.2 % at 27 minutes without class files; the second
+interpreter's groups are where they were (`interpreterv2.instruction` 1,954 of 2,490,
+`interpreterv2` 1,255 of 1,684, `InterpreterV2` 198 of 287, `CallFrameV2` 160 of 185). 40 hard
+records, 32 new findings of which 10 were recorded as found; engine262 on the 22 it was asked
+about: compiled code wrong 13, the interpreter wrong 4, not judged 5. Five hard records name
+the second interpreter alone and none is hard in one JVM: `oxpecker shrink` on each finds a
+Java-type difference only in four and no difference in one. So an hour gives what 27 minutes
+gave: no hard verdict that is the second interpreter's own. 855 Java-type signatures name it
+or all three.
+
 ## 27. Open items
 
-- The second interpreter was run for 27 minutes once. Its two differences (5.16) are not read
+- The second interpreter was run for 27 minutes once and for an hour once. Its two differences (5.16) are not read
   in Rhino's source. `master-next` is pinned at `d98cf9da4e`; move it with
   `oxpecker xver --targets OLD,NEW tests/regressions` each time, while upstream changes that code.
 - The Java-type log on `master-next` is 496 signatures for one cause; a signature that named

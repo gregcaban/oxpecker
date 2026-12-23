@@ -283,7 +283,10 @@ def compare_run(run: RunResult, *, reference: str = "interpreted", strict_java_t
                     # it does not make that mode a party to another mode's fault, which would give a
                     # written-up compiled crash a signature of its own in every program that pauses
                     return True
-                return order[(v or compare(a, b, **kw)).kind] > level
+                kind = (v or compare(a, b, **kw)).kind
+                # beside a mode that ran out of time or stack, the other two agree when they differ in a Java
+                # type at most: the slow mode shows no Java types to compare, and theirs is a family of its own
+                return order[kind] > level or (v is None and level == order[SOFT] and kind == JAVA_TYPES)
 
             a1, a2 = agree(ref, o1, v1), agree(ref, o2, v2)
             both = Verdict(v1.kind if order[v1.kind] == level else v2.kind,
