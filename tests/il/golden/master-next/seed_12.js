@@ -45,22 +45,17 @@ var s24 = "m";
 const v25 = o23[s24]();
 __probe("step", v25, s24, o23, o20, f14, o12);
 function f26(p27, p28) {
-    var o30 = {
-        __proto__: o23,
-        m() {
-            super.foo ^= n2;
-        },
-    };
-    o30["m"]();
-    o1[0] %= n2;
-    var n34 = 0;
-    return f14;
+    p28 ^= s9;
+    n2 % Object;
+    var n31 = 0;
+    return 0x27d;
 }
-for (let i35 = 0; i35 < 100; i35++) {
-    let n38 = i35 % 2;
-    if (n38 == 0) {
+for (let i32 = 0; i32 < 100; i32++) {
+    var n35 = i32 % 2;
+    let n36 = 0;
+    if (n35 == n36) {
         [1000.0, 1000.0];
-        const n43 = 0x9bf;
+        const n41 = 0o71164;
     }
     f26(Object, s9);
 }

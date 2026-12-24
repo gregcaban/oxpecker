@@ -4,10 +4,10 @@ var arr2 = new Array(n0);
 // [bigint]
 let big3 = 10n;
 // [builtin_object_instance]
-var o5 = new WeakMap();
+new WeakMap();
 // [typed_array]
 const o8 = new Float32Array(37);
-__probe("step", o8, o5, big3, arr2, n0);
+__probe("step", o8, big3, arr2, n0);
 // [numeric_local_type_flip]
 var f9 = function (p10, p11) {
     let v13 = 0;
@@ -57,41 +57,29 @@ function f44(p45, p46, p47, p48) {
     };
     var s52 = "m";
     var v53 = o51[s52]();
-    function f54(p55, p56 = p45, p57) {
-        return 37;
+    p46 = v53;
+    f9 = v53;
+    let v54 = new.target;
+    let n55 = 65536;
+    const o56 = Math;
+    let n58 = 0.0;
+    let n59 = 37 >> n58;
+    var n60 = n58 << 37;
+    let n61 = n60 ?? n60;
+    -n61;
+    var n63 = o56.floor(n59);
+    with (arr22) {
     }
-    let n58 = f54(arr21, p45, WeakMap);
-    let n59 = f54 << arr21;
-    var f60 = function* (p61, ...p62) {
-        const f63 = WeakSet;
-        new f63();
-        arr2.valueOf = Array;
-        let arr65 = [p47, n31];
-        yield* arr65;
-        return 37;
-    };
-    let o66 = f60(f9, v53);
-    return v53;
+    return arr2;
 }
-for (let i67 = 0; i67 < 100; i67++) {
-    f44(arr21, WeakMap, n30, arr22);
+for (let i64 = 0; i64 < 10; i64++) {
+    const arr66 = f44(arr22, Array, o8, arr22);
 }
 __probe("warm", f44, big43, n37, n31, n30, arr22);
-// [super_property_update]
-var o71 = {
-    __proto__: o5,
-    m() {
-        super[2] >>>= n30;
-    },
-};
-let s72 = "m";
-o71[s72]();
-__probe("step", s72, o71, f44, big43, n37, n31);
+// [property_assignment]
+arr22.a = Array;
+__probe("step", f44, big43, n37, n31, n30, arr22);
 // [int_array]
-var arr74 = [16, 6, -4];
-__probe("step", arr74, s72, o71, f44, big43, n37);
-// [integer]
-const n75 = 0b11100010;
-__probe("step", n75, arr74, s72, o71, f44, big43);
-let v76 = f44(arr22, Array, arr21, arr74);
-__probe("changed", v76, n75, arr74, s72, o71, f44);
+let arr67 = [16, 6, -4];
+__probe("step", arr67, f44, big43, n37, n31, n30);
+f44(arr22, Array, f9, arr67);

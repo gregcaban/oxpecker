@@ -1,34 +1,35 @@
 // [float]
-let n0 = 0.5;
+const n0 = 0.5;
 // [undefined]
-let v1 = undefined;
+var v1 = undefined;
 // [binary]
 const n2 = v1 ** n0;
 __probe("step", n2, v1, n0);
-var n3 = n0 ^ n0;
-__probe("step", n3, n2, v1, n0);
 // [regexp_tree]
-const o4 = /\u{1F600}(?:(?!..\u017F\\|\w\P{Z}\.|\SZ))\t/gu;
-__probe("step", o4, n3, n2, v1, n0);
+n0 ^ n0;
+let o4 = /\u{1F600}(?:(?!..\u017F\\|\w\P{Z}\.|\SZ))\t/gu;
+__probe("step", o4, n2, v1, n0);
 function f5(p6) {
-    for (var i7 in o4) {
-        break;
-    }
-    let s10 = "󻲌BÑgBÛ";
-    return n3;
+    const o8 = Math;
+    let n9 = 255;
+    var n11 = o8 >> o8;
+    o8.trunc(o8);
+    v1 + o8;
+    var n14 = n9 >>> v1;
+    return o8;
 }
-function f11(p12, {valueOf: p13, then: p14 = n0, ...p15} = o4) {
-    o4.valueOf = f5;
-    return n0;
+function f15(p16, {valueOf: p17, then: p18 = n0, ...p19} = o4) {
+    Object.defineProperty(o4, "dotAll", { configurable: true, enumerable: true, get: f5, set: f5 });
+    return p18;
 }
-for (let i16 = 0; i16 < 100; i16++) {
-    f5(n0);
+for (let i20 = 0; i20 < 100; i20++) {
+    f5(i20);
 }
-for (let i19 = 0; i19 < 10; i19++) {
-    const s21 = "1";
-    let n22 = f11(s21, o4);
+for (let i23 = 0; i23 < 10; i23++) {
+    const s25 = "";
+    var v26 = f15(s25);
 }
-__probe("warm", f11, f5, o4, n3, n2, v1);
-var n24 = f11("\"");
-f5("\"");
-__probe("end", n24, f11, f5, o4, n3, n2);
+__probe("warm", f15, f5, o4, n2, v1, n0);
+f15("\\");
+let o29 = f5(v1);
+__probe("end", o29, f15, f5, o4, n2, v1);
