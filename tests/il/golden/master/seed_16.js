@@ -1,46 +1,35 @@
 // [bigint]
 let big0 = 255n;
 // [builtin_object_instance]
-const o2 = new WeakMap();
+let f1 = WeakMap;
+var o2 = new f1();
 // [typed_array_from]
-var v6 = Float32Array["from"](o2, WeakMap);
-var v7 = v6;
-__probe("step", v7, v6, o2, big0);
+let s5 = "from";
+var v7 = Float32Array[s5](o2, f1);
+__probe("step", v7, s5, o2, f1, big0);
 // [typed_array]
-var f8 = Float32Array.bind(o2);
-var o11 = new Int16Array(29);
-__probe("step", o11, f8, v7, v6, o2, big0);
-// [integer]
-const n12 = 0xbfffffff;
-__probe("step", n12, o11, f8, v7, v6, o2);
-function f13(p14, p15, p16 = "from") {
-    let f18 = Date;
-    var o19 = new f18();
-    o19.toString = parseFloat;
-    p15 = p16;
-    p16 = p15;
+Float32Array.bind(o2);
+let n10 = 29;
+var o11 = new Int16Array(n10);
+__probe("step", o11, n10, v7, s5, o2, f1);
+function f13(p14, p15, p16 = s5) {
+    o2.m &&= p14;
     return p16;
 }
-function f21(p22, p23) {
-    let arr24 = [v7, v7, "from", 29, Float32Array];
-    var s25 = "keys";
-    o11[s25]();
-    const s27 = "true";
-    var n29 = 55;
-    new BigInt64Array(n29);
-    const f31 = Date;
-    const n36 = 999;
-    const o38 = new f31(99, 1, 0, 24, n36, 999);
-    let o39 = o38;
-    return n36;
+function f18(p19, p20) {
+    var v21 = new.target;
+    const o23 = new WeakSet();
+    var n25 = 53;
+    new Float32Array(n25);
+    return WeakSet;
 }
-for (let i40 = 0; i40 < 10; i40++) {
-    const s42 = f13(29, "from", "from");
+for (let i27 = 0; i27 < 10; i27++) {
+    const s29 = f13(0xbfffffff, s5);
 }
-for (let i43 = 0; i43 < 100; i43++) {
-    f21(f21, n12);
+for (let i30 = 0; i30 < 100; i30++) {
+    let f32 = f18(o11, o11);
 }
-__probe("warm", f21, f13, n12, o11, f8, v7);
-const n46 = f21(f8, f13);
-f13(n46, v6, "from");
-__probe("end", n46, f21, f13, n12, o11, f8);
+__probe("warm", f18, f13, o11, n10, v7, s5);
+f18(o2, o11);
+var s34 = f13(n10, s5);
+__probe("end", s34, f18, f13, o11, n10, v7);

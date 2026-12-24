@@ -453,13 +453,15 @@ def method_arguments(draw, b: Builder, m, limit: int = 3) -> list[Var]:
 
 
 # ------------------------------------------------------------------------------- code
-JUMP_CONTEXTS = Context.LOOP | Context.SWITCH_CASE
+# A loop, a switch case, a function, a generator function: what `break`, `continue`, `return`, `yield`,
+# `arguments` and `new.target` need around them.
+JUMP_CONTEXTS = Context.LOOP | Context.SWITCH_CASE | Context.SUBROUTINE | Context.GENERATOR_FUNCTION
 JUMP_SHARE = 1 / 12
 _JUMPS: dict[int, tuple[GeneratorSpec, ...]] = {}
 
 
 def jump_generators(pool: Sequence[GeneratorSpec]) -> tuple[GeneratorSpec, ...]:
-    """The pool's generators that need a loop or a switch case around them, each once, in pool order."""
+    """The pool's generators that need a loop, a switch case or a function around them, each once, in pool order."""
     found = _JUMPS.get(id(pool))
     if found is None:
         found = _JUMPS[id(pool)] = tuple(dict.fromkeys(g for g in pool if g.context & JUMP_CONTEXTS))
@@ -475,6 +477,8 @@ def one_statement(draw, b: Builder, pool: Sequence[GeneratorSpec]) -> None:
         # `break` and `continue` are 15 entries of a pool of 1,400 and a loop body is two statements at
         # most: in 400 programs and 100 lineages none was drawn once (the IL census, 2026-12-24). Where a
         # loop or a switch case is open, one statement in twelve is one of the generators that needs it.
+        # The same for a function: `return` and `yield` came from the function generators' own last lines
+        # alone, always with a value, and the generators `return` and `yield` (a bare one sometimes) from none.
         own = [g for g in jump_generators(pool) if g.applicable(b)]
         if own and draw(maybe(JUMP_SHARE)):
             spec = pick(draw, own)

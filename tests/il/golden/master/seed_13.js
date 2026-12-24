@@ -1,90 +1,61 @@
 // [builtin_object_instance]
 var o1 = new WeakSet();
-// [string]
-let s2 = "-0";
 // [callback_property]
 o1.valueOf = WeakSet;
-__probe("step", s2, o1);
+__probe("step", o1);
 // [negative_zero]
 let n4 = 7;
-let n5 = ~n4;
+const n5 = ~n4;
 n4 = n5;
 var n7 = -0;
-let b11 = Object.is(n4 * 0, n7);
+var f8 = Object;
+var b11 = f8.is(n4 * 0, n7);
 const b12 = b11;
 var f13 = function (p14) {
-    var n15 = 7;
-    let n16 = n15;
-    const n17 = n16 * p14;
-    n16 = n17;
-    let f18 = Object;
-    let n19 = 0;
-    const n20 = n16 * n19;
-    let b23 = f18.is(n20, -0);
-    return b23;
+    let n16 = 7;
+    n16 = n16 * p14;
+    var n20 = n16 * 0;
+    let n22 = -0;
+    return Object.is(n20, n22);
 };
 var n25 = -1;
-const b26 = f13(n25);
-const b27 = b26;
-__probe("step", b27, b26, n25, f13, b12, b11);
+const b27 = f13(n25);
+__probe("step", b27, n25, f13, b12, b11, f8);
 // [type_test]
-var s28 = typeof n7;
+const s28 = typeof n7;
 const s29 = "number";
-var b30 = s28 === s29;
-__probe("step", s29, s28, b27, b26, n25, f13);
+s28 === s29;
+__probe("step", s29, s28, b27, n25, f13, b12);
 // [for_in_loop]
 for (let i31 in o1) {
 }
-__probe("step", b30, s29, s28, b27, b26, n25);
+__probe("step", s29, s28, b27, n25, f13, b12);
 // [regexp_tree]
 var o33 = /a/gy;
-__probe("step", o33, b30, s29, s28, b27, b26);
-// [computed_property_retrieval]
-let v34 = o1[n25];
-__probe("step", v34, o33, b30, s29, s28, b27);
-// [trivial_function]
-var f35 = function () {
-    return 1;
-};
-__probe("step", f35, v34, o33, b30, s29, s28);
-// [reassignment]
-f13 = s28;
-__probe("step", f35, v34, o33, b30, s29, s28);
-function f36(p37, p38) {
-    p38 = v34;
-    const arr40 = [, b30, ...v34, ,];
-    [7, b12, 0];
-    var o44 = new Uint8ClampedArray(5);
-    f13 |= s28;
-    let o45 = /a/m;
-    return n5;
+__probe("step", o33, s29, s28, b27, n25, f13);
+// [computed_property_update]
+var v34 = o1[n25];
+o33[WeakSet] -= 0;
+__probe("step", v34, o33, s29, s28, b27, n25);
+var v35 = o33[-2];
+function f36(p37 = f13, p38) {
+    p38 /= p38;
+    v35.length = 4294967294;
+    return p38;
 }
-function f46(p47, p48) {
-    f13 = 0;
-    var o50 = {
-        __proto__: o33,
-        m() {
-            super[2] = v34;
-        },
-    };
-    let s51 = "m";
-    var v52 = o50[s51]();
-    const arr53 = [b26, n25];
-    let [v54, v55] = arr53;
-    var o57 = {
-        __proto__: o50,
-        m() {
-            super.has = v52;
-        },
-    };
-    o57["m"]();
+function f40(p41, p42, p43, p44) {
+    f36 |= f36;
+    var n45 = n25 & f36;
     return b11;
 }
-for (let i60 = 0; i60 < 10; i60++) {
-    f36(n4, s28);
+for (let i46 = 0; i46 < 100; i46++) {
+    f36(n25);
 }
-for (let i63 = 0; i63 < 10; i63++) {
-    let b65 = f46(o33, v34);
+for (let i49 = 0; i49 < 100; i49++) {
+    let arr51 = [];
+    f40(arr51, "-0", n25, f40);
 }
-__probe("warm", f46, f36, f35, v34, o33, b30);
-f36(n7, f46(o33, v34));
+__probe("warm", f40, f36, v35, v34, o33, s29);
+const b54 = f40([b11], s28, 1, WeakSet);
+var v55 = f36(s29, 7, v34);
+__probe("end", v55, b54, f40, f36, v35, v34);
