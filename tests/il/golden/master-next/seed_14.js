@@ -1,67 +1,108 @@
 // [builtin_object_instance]
-var f0 = Date;
-var o1 = new f0();
+var o1 = new Date();
 // [string]
-const s2 = "Ë·";
-// [boolean]
-var b4 = true;
+let s2 = "Ë·";
+// [builtin_function]
+let f3 = parseFloat;
+// [integer]
+const n5 = 0b1000110011000001;
 // [property_assignment]
-o1.then = parseFloat;
-__probe("step", b4, s2, o1, f0);
-// [element_retrieval]
-var v6 = o1[-1];
-__probe("step", v6, b4, s2, o1, f0);
+o1.then = f3;
+__probe("step", n5, f3, s2, o1);
+// [element_update]
+o1[-1] -= n5;
+__probe("step", n5, f3, s2, o1);
+// [number_computation]
+let n7 = 128;
+const n8 = +n7;
+const n9 = Math.round(n7);
+var n10 = +n7;
+const n11 = ~true;
+const n12 = ~n10;
+var n13 = true * true;
+let n14 = Math.abs(n10);
+__probe("step", n14, n13, n12, n11, n10, n9);
 // [builtin_object_instance]
-var f7 = Map;
-const o8 = new f7();
-__probe("step", o8, f7, v6, b4, s2, o1);
-// [object_literal]
-var o18 = {
-    f: b4,
-    b: f7,
-    5: f0,
-    g() {
-        const s10 = typeof 0b1000110011000001;
-        var b12 = s10 === "string";
-        return f0;
-    },
-    set a(p14) {
-        const f15 = Int16Array;
-        new f15(46);
+let f15 = WeakSet;
+var o16 = new f15();
+__probe("step", o16, f15, n14, n13, n12, n11);
+// [super_property_update]
+var o19 = {
+    __proto__: o1,
+    m() {
+        super.next *= n9;
     },
 };
-__probe("step", o18, o8, f7, v6, b4, s2);
-// [unbound_function_call]
-let arr19 = [f0];
-var v20 = f0.apply(o18, arr19);
-__probe("step", v20, arr19, o18, o8, f7, v6);
-function f21(p22, {42: p23, toJSON: p24 = o18, d: [{prototype: p25, ...p26} = arr19, {[v20]: p27 = arr19} = arr19, p28, ...p29] = arr19, ...p30} = o8) {
-    var v32 = p29();
-    return o18 || p25;
+const s20 = "m";
+var v21 = o19[s20]();
+__probe("step", v21, s20, o19, o16, f15, n14);
+// [computed_property_removal]
+var b22 = delete o16[v21];
+__probe("step", b22, v21, s20, o19, o16, f15);
+// [complex_for_loop]
+for (let [i25, i26] = (() => {
+    var n23 = 0;
+    const n24 = 1;
+    return [n23, n24];
+})(); i25 < i26; (() => {
+    i25++;
+    const n31 = i26--;
+})()) {
+    var f35 = function (p36) {
+        return __pause(p36);
+    };
+    let arr39 = [1, 2];
+    var arr41 = arr39.map(f35);
 }
-for (let i34 = 0; i34 < 100; i34++) {
-    let v36 = f21(f7);
+__probe("step", b22, v21, s20, o19, o16, f15);
+function f42(p43 = n7, {prototype: p44 = n14} = Math, p45) {
+    var o47 = {
+        __proto__: o19,
+        m() {
+            super.b += Infinity;
+        },
+    };
+    let s48 = "m";
+    const v49 = o47[s48]();
+    var o52 = {
+        __proto__: o47,
+        m() {
+            super.hasOwnProperty(n8, b22);
+        },
+    };
+    o52["m"]();
+    Math[s20] = v49;
+    return n13 || b22;
 }
-__probe("warm", f21, v20, arr19, o18, o8, f7);
-// [plain_function]
-function f37(p38, p39, p40, p41) {
-    p41 = b4;
-    var o42 = Math;
-    var n44 = 64;
-    var n45 = n44 ** o42;
-    let n46 = n45 ** 1000;
-    const n47 = n45 / o42;
-    var n48 = o42.min(o1, n44);
-    o42.imul(v20, n47);
-    o42.floor(n48);
-    return n45;
+for (let i56 = 0; i56 < 100; i56++) {
+    const v58 = f42(n13, Math, n8);
 }
-let n51 = f37(parseFloat, arr19, o8, v6);
-__probe("step", n51, f37, f21, v20, arr19, o18);
-// [trivial_function]
-var f53 = function () {
-    return arr19;
+__probe("warm", f42, b22, v21, s20, o19, o16);
+// [primitive_method_call]
+var n59 = n7.valueOf();
+__probe("step", n59, f42, b22, v21, s20, o19);
+// [super_property_update]
+var o61 = {
+    __proto__: o16,
+    m() {
+        super.has **= n14;
+    },
 };
-__probe("step", f53, n51, f37, f21, v20, arr19);
-var v54 = f21(f53, o1);
-__probe("changed", v54, f53, n51, f37, f21, v20);
+let s62 = "m";
+let v63 = o61[s62]();
+__probe("step", v63, s62, o61, n59, f42, b22);
+// [super_property_retrieval]
+var o66 = {
+    __proto__: o1,
+    m() {
+        var v65 = super.c;
+    },
+};
+const s67 = "m";
+o66[s67]();
+__probe("step", s67, o66, v63, s62, o61, n59);
+// [string]
+var s69 = "\\";
+__probe("step", s69, s67, o66, v63, s62, o61);
+var v70 = f42(n13, o66, n12);
+__probe("changed", v70, s69, s67, o66, v63, s62);

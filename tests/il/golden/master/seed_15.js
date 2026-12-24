@@ -24,24 +24,22 @@ try {
     __probe("catch", e16, n13, s12, n7, n6, b3);
 }
 __probe("step", n13, s12, n7, n6, b3, f1);
-// [negative_zero]
-const n17 = 7;
-let n18 = n17;
-const n20 = -0;
-var n23 = n18 * 0;
-const b25 = Object.is(n23, n20);
-var f26 = function (p27) {
-    const n28 = 0;
-    let n29 = n28;
-    const n30 = n29 * p27;
-    n29 = n30;
-    const f31 = Object;
-    var n32 = 0;
-    const n33 = n29 * n32;
-    return f31.is(n33, -0);
+// [int32_boundary_arith]
+var f17 = function (p18) {
+    const n19 = 0b10000000000000000;
+    var n20 = n19;
+    n20 = n20 + p18;
+    const n22 = 0;
+    var n23 = n20 | n22;
+    var n25 = n20 >>> 0;
+    const b28 = n20 === (n20 | 0);
+    return [n20, n23, n25, b28];
 };
-var n37 = 1;
-var n38 = -n37;
-const b40 = f26(n38);
-__probe("step", b40, n38, n37, f26, b25, n23);
-n38 / n20;
+const n30 = 1;
+const n31 = 0.5;
+var n32 = 2147483647;
+const s33 = "1";
+var arr34 = f17(n32);
+const arr35 = arr34;
+__probe("step", arr35, arr34, s33, n32, n31, n30);
+arr34 / n13;

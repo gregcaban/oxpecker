@@ -1,41 +1,50 @@
+// [boolean]
+var b1 = false;
+var b3 = false;
+var arr5 = [10, 8, 2];
+__probe("step", b3, b1);
 // [int_array]
-let arr5 = [10, 8, 2];
-__probe("step", arr5);
+var arr6 = [9, 1, 3221225472, 8, 10, 10, 65536, -8, -4, 2];
+__probe("step", arr6, arr5, b3, b1);
+// [integer]
+let n7 = 0x3e8;
+__probe("step", n7, arr6, arr5, b3, b1);
 // [array]
-[9, 1, 3221225472, 8, 10, 10, 65536, -8, -4, 2];
-var arr8 = [];
-__probe("step", arr8, arr5);
+const arr8 = [];
+__probe("step", arr8, n7, arr6, arr5, b3, b1);
 // [number_computation]
-const n10 = 9007199254740992;
 let n11 = 3221225471;
-var n13 = Math.max(undefined, undefined);
-Math.imul(n10, 0x3e8);
-__probe("step", n11, n10, arr8, arr5);
+let n13 = Math.max(undefined, undefined);
+let n14 = Math.imul(9007199254740992, n7);
+__probe("step", n14, n13, n11, arr8, n7, arr6);
 // [type_test]
-var s15 = typeof 0x3e8;
-var b17 = s15 === "symbol";
-__probe("step", b17, s15, n13, n11, n10, arr8);
+var s15 = typeof n7;
+let s16 = "symbol";
+s15 === s16;
+__probe("step", s16, s15, n14, n13, n11, arr8);
 // [typed_array]
-let f18 = Uint8ClampedArray;
-var o20 = new f18(23);
-__probe("step", o20, f18, b17, s15, n13, n11);
-// [number_to_string]
-var s22 = (5e-324).toFixed(19);
-__probe("step", s22, o20, f18, b17, s15, n13);
-function f23(p24, p25, p26) {
-    p26[null] = n13;
-    let o28 = Object.setPrototypeOf(Math, arr8);
-    const n29 = 0;
-    var n30 = n29;
+var o20 = new Uint8ClampedArray(23);
+__probe("step", o20, s16, s15, n14, n13, n11);
+// [reassignment]
+let arr21 = arr8;
+arr21 = arr8;
+__probe("step", arr21, o20, s16, s15, n14, n13);
+function f22(p23, p24, p25, p26) {
+    var n28 = 0;
     return undefined;
 }
-for (let i31 = 0; i31 < 10; i31++) {
-    var n34 = i31 % 10;
-    let b36 = n34 == 0;
-    if (b36) {
-        let n38 = 4096;
-        arr5[n38] = 23;
+for (let i29 = 0; i29 < 10; i29++) {
+    var n32 = i29 % 2;
+    let n33 = 0;
+    if (n32 == n33) {
+        var o37 = {
+            __proto__: arr5,
+            m() {
+                super.done >>>= n32;
+            },
+        };
+        o37["m"]();
     }
-    f23(arr5, s22, arr8);
+    f22(s15, o20, n7, f22);
 }
-__probe("end", f23, s22, o20, f18, b17, s15);
+__probe("end", f22, arr21, o20, s16, s15, n14);

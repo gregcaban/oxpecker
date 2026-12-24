@@ -230,7 +230,7 @@ def function_with_arguments_access(draw, b: Builder) -> Var:
     return f
 
 
-@generator("new_target", family="calls", weight=3, context=Context.SUBROUTINE, source="CodeGenerators.swift:3599",
+@generator("new_target", family="calls", weight=8, context=Context.SUBROUTINE, source="CodeGenerators.swift:3599",
            syntax="new-target")
 def new_target(b: Builder) -> Var:
     """`new.target`."""

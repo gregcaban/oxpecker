@@ -1,42 +1,67 @@
 // [undefined]
-const v1 = undefined;
-var n2 = v1 ** 0.5;
-__probe("step", v1);
+var v1 = undefined;
 // [binary]
-let n3 = 0.5 ^ 0.5;
-__probe("step", n3, n2, v1);
+const n2 = v1 ** 0.5;
+__probe("step", n2, v1);
 // [regexp_tree]
-let o4 = /\u{1F600}(?:(?!..\u017F\\|\w\P{Z}\.|\SZ))\t/gu;
+var n3 = 0.5 ^ 0.5;
+var o4 = /\u{1F600}(?:(?!..\u017F\\|\w\P{Z}\.|\SZ))\t/gu;
 __probe("step", o4, n3, n2, v1);
 function f5(p6) {
     for (var i7 in o4) {
-        const n9 = 0x1fffffffffffff;
-        var o12 = {
-            __proto__: o4,
-            m() {
-                var v11 = super.toString(n2, o4);
-            },
-        };
-        const s13 = "m";
-        o12[s13]();
+        break;
+        var f9 = Proxy;
     }
-    let f15 = Boolean;
-    o4.valueOf = f15;
-    --p6;
-    return f15;
+    let s10 = "󻲌BÑgBÛ";
+    return n3;
 }
-function f17(p18, ...p19) {
-    const o20 = globalThis;
-    return 0.5;
+function f11(p12, {valueOf: p13, then: p14}) {
+    var f15 = Object;
+    const arr17 = f15.getOwnPropertySymbols(o4);
+    0.5 << 0.5;
+    const {length: {a: v19 = arr17} = o4} = arr17;
+    let v20 = o4.dotAll;
+    const arr21 = [];
+    let arr22 = arr21;
+    var f23 = function (p24) {
+        var n25 = 1;
+        const n26 = p24 * n25;
+        const n27 = n26;
+        var n30 = p24 + 1;
+        var n31 = 1;
+        var b32 = p24 < n31;
+        if (b32) {
+            let v34 = n27--;
+        }
+        return n27 + n30;
+    };
+    try {
+        let n37 = f23(1000);
+        arr22.push(n37);
+    } catch (e39) {
+        const n41 = arr22.push(e39.name);
+    }
+    var n42 = 2.2250738585072014e-308;
+    try {
+        const n43 = f23(n42);
+        arr22.push(n43);
+    } catch (e45) {
+        const v46 = e45.name;
+        const n47 = arr22.push(v46);
+    }
+    p14 = f5;
+    f5 = f23;
+    f23 = f5;
+    f5 = p14;
+    return o4;
 }
-for (let i21 = 0; i21 < 10; i21++) {
-    let f23 = f5(v1);
+for (let i48 = 0; i48 < 10; i48++) {
+    f5(f11);
 }
-for (let i24 = 0; i24 < 100; i24++) {
-    var arr26 = [f5];
-    var n27 = f17(arr26, arr26, arr26, arr26);
+for (let i51 = 0; i51 < 10; i51++) {
+    const o54 = f11("\u0000­2򠍧󸟸Ò", o4);
 }
-__probe("warm", f17, f5, o4, n3, n2, v1);
-f17([f5, v1]);
-var f30 = f5(0.5);
-__probe("end", f30, f17, f5, o4, n3, n2);
+__probe("warm", f11, f5, o4, n3, n2, v1);
+let o56 = f11(" ", o4);
+var n57 = f5(f5);
+__probe("end", n57, o56, f11, f5, o4, n3);
