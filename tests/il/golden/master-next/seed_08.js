@@ -1,71 +1,126 @@
+// [undefined]
+const v0 = undefined;
 // [builtin_object_instance]
 var n1 = 16;
-var arr3 = new Array(n1);
-const f4 = Set;
-var o5 = new f4();
-// [do_while_loop]
-let n9 = 0;
-do {
-    var f11 = function (p12, p13) {
-        let n14 = 10;
-        var n15 = n14;
-        var n16 = 10;
-        let n17 = n16;
-        n15 += n17;
-        n17 = ~p13;
-        const n19 = p12 % n17;
-        n17 = n19;
-        n17 = ~n17;
-        let n21 = ~n17;
-        n15 = n21;
-        const n22 = n15 + n17;
-        return n22;
+new Array(n1);
+var o5 = new Set();
+// [complex_for_loop]
+for (var [i10, i11] = (() => {
+    let n8 = 0;
+    var n9 = 6;
+    return [n8, n9];
+})(); i10 < i11; i10++, i11--) {
+}
+__probe("step", o5, n1, v0);
+// [activation_pair]
+var f20 = function (p21, p22) {
+    var n24 = 10;
+    let n26 = 10;
+    n24 += n26;
+    n26 = ~p22;
+    n26 = p21 % n26;
+    const n29 = ~n26;
+    n26 = n29;
+    n24 = ~n26;
+    return n24 + n26;
+};
+var f32 = function (p33, p34) {
+    var f35 = () => {
     };
-    var f23 = function (p24, p25) {
-        var f26 = () => {
-        };
-        var n28 = 10;
-        let n29 = 10;
-        let n30 = n29;
-        n28 += n30;
-        n30 = ~p25;
-        n30 = p24 % n30;
-        n30 = ~n30;
-        let n34 = ~n30;
-        n28 = n34;
-        return n28 + n30;
+    var n37 = 10;
+    let n39 = 10;
+    n37 += n39;
+    n39 = ~p34;
+    var n41 = p33 % n39;
+    n39 = n41;
+    n39 = ~n39;
+    n37 = ~n39;
+    const n44 = n37 + n39;
+    return n44;
+};
+let n46 = f20(7, "-0");
+const n47 = f32(7, "-0");
+var arr48 = [n46, n47];
+var arr49 = arr48;
+__probe("step", arr49, arr48, n47, n46, f32, f20);
+// [super_property_update]
+var o51 = {
+    __proto__: arr49,
+    m() {
+        super.e **= n46;
+    },
+};
+let s52 = "m";
+const v53 = o51[s52]();
+__probe("step", v53, s52, o51, arr49, arr48, n47);
+// [property_increment]
+o51[o5];
+-0o4;
+let v57 = arr48[4]++;
+__probe("step", v57, v53, s52, o51, arr49, arr48);
+// [direct_call_number_parameter]
+function f58(p59, p60) {
+    var n62 = p59 % p60;
+    const n63 = 2;
+    if (p59 == n63) {
+        n62 = p60;
+    }
+    const n66 = --p60;
+    n62 = n66;
+    const n67 = 256;
+    var b68 = p60 != n67;
+    if (b68) {
+        n62 = p59;
+    }
+    return [p59, p60, n62];
+}
+const arr72 = [];
+function f73(p74) {
+    let arr76 = f58(p74, 3);
+    return arr76;
+}
+var n78 = 1e-15;
+try {
+    const n80 = arr72.push(f73(1));
+} catch (e81) {
+    arr72.push(e81.name);
+}
+try {
+    const arr84 = f73(n78);
+    arr72.push(arr84);
+} catch (e86) {
+    let v87 = e86.name;
+    arr72.push(v87);
+}
+try {
+    var n90 = arr72.push(f73(v0));
+} catch (e91) {
+    arr72.push(e91.name);
+}
+var n94 = 2147483647;
+try {
+    let n96 = arr72.push(f58(n94));
+} catch (e97) {
+    arr72.push(e97.name);
+}
+__probe("step", n94, n78, f73, arr72, f58, v57);
+function f100(p101 = 7, p102 = n47, ...p103) {
+    let n104 = --p102;
+    0o4 <= p102;
+    return f20;
+}
+function f106(p107, p108) {
+    var f109 = function () {
+        return 0o4;
     };
-    let n36 = 7;
-    const v37 = f11(n36, "-0");
-    const arr39 = [v37, f23(n36, "-0")];
-    var arr40 = arr39;
-    var n41 = n9++;
-} while (n9 < 0);
-__probe("step", n9, o5, f4, arr3, n1);
-// [builtin_object_instance]
-const f44 = Map;
-var o45 = new f44();
-__probe("step", o45, f44, n9, o5, f4, arr3);
-// [api_method_call]
-let v46 = o5.clear();
-__probe("step", v46, o45, f44, n9, o5, f4);
-// [callback_property]
-arr3.valueOf = f44;
-__probe("step", v46, o45, f44, n9, o5, f4);
-function f47(p48, p49, p50) {
-    arr3 in p50;
-    return f44;
+    return o51;
 }
-function f52({prototype: p53, [f4]: {valueOf: {42: p54, 0: p55, [0]: p56} = arr3, ...p57} = o45, e: {toJSON: p58} = o45} = o5, p59) {
-    var v60 = p54[42];
-    return undefined;
+for (let i110 = 0; i110 < 100; i110++) {
+    f100();
 }
-for (let i61 = 0; i61 < 100; i61++) {
-    f47("-0", "򄵵ÅMþ", o45);
+for (let i113 = 0; i113 < 100; i113++) {
+    f106(7, v53);
 }
-for (let i64 = 0; i64 < 100; i64++) {
-    const v66 = f52(o45, i64);
-}
-__probe("warm", f52, f47, v46, o45, f44, n9);
-f52(o5, n1);
-f47("򄵵ÅMþ", "򄵵ÅMþ", o45);
+__probe("warm", f106, f100, n94, n78, f73, arr72);
+f106(n94, arr48);
+f100(7, n1, 1);

@@ -20,65 +20,64 @@ __probe("step", n13, o10, b8, s7, s6, f4);
 var f14 = WeakSet;
 var o15 = new f14();
 __probe("step", o15, f14, n13, o10, b8, s7);
-// [numeric_local_type_flip]
-var f16 = function (p17, p18) {
-    const n19 = 1000;
-    let v20 = n19;
-    const n21 = 1000;
-    var v22 = n21;
-    v20 += v20;
-    v20 = Math.imul(v22, p17);
-    v20 = 3197n;
-    v22 = v20 + v20;
-    var arr27 = [v20, v22];
-    return arr27;
+// [negative_zero]
+const n16 = 1;
+let n17 = n16;
+const n18 = ~n17;
+n17 = n18;
+let n19 = 0;
+var n20 = -n19;
+var n23 = n17 * 0;
+var b24 = Object.is(n23, n20);
+var b25 = b24;
+var f26 = function (p27) {
+    let n29 = 7;
+    const n30 = n29 * p27;
+    n29 = n30;
+    var n33 = n29 * 0;
+    const n34 = 0;
+    const b36 = Object.is(n33, -n34);
+    return b36;
 };
-var arr28 = [];
-var arr29 = arr28;
-const n31 = 256;
-try {
-    arr29.push(f16(1000, n31));
-} catch (e34) {
-    var v35 = e34.name;
-    const n36 = arr29.push(v35);
+var n37 = 1;
+var n38 = -n37;
+var b39 = f26(n38);
+var b40 = b39;
+__probe("step", b40, b39, n38, n37, f26, b25);
+// [java_echo_arith]
+var n43 = 127 / 256;
+let o44 = J;
+const s46 = o44.typeOf(n43);
+__probe("step", s46, o44, n43, b40, b39, n38);
+// [string_text]
+let s47 = "1e3";
+var s48 = s47.concat(b8);
+let s49 = s48;
+__probe("step", s49, s48, s47, s46, o44, n43);
+function f50(p51, p52, p53, p54) {
+    var n55 = n37 | s6;
+    var f56 = String;
+    return s48;
 }
-const n38 = 2.2250738585072014e-308;
-try {
-    var arr39 = f16(1.7976931348623157e+308, n38);
-    var n40 = arr29.push(arr39);
-} catch (e41) {
-    var v42 = e41.name;
-    arr29.push(v42);
+function f57(p58 = n17, ...p59) {
+    let o60 = /^a/s;
+    var o63 = {
+        __proto__: arr3,
+        m() {
+            super.hasOwnProperty();
+        },
+    };
+    var s64 = "m";
+    o63[s64]();
+    return f26;
 }
-try {
-    arr29.push(f16(arr29, 255));
-} catch (e47) {
-    let v48 = e47.name;
-    arr29.push(v48);
+for (let i67 = 0; i67 < 100; i67++) {
+    let s69 = f50("è\\å\u001e򯬟", f50, 127, n19);
 }
-__probe("step", n38, n31, arr29, arr28, f16, o15);
-// [typed_array]
-let n51 = 3;
-var o52 = new Int16Array(n51);
-__probe("step", o52, n51, n38, n31, arr29, arr28);
-function f54(p55, p56, p57, p58) {
-    var s59 = p56.toWellFormed();
-    let s60 = s59;
-    return o10;
+for (let i70 = 0; i70 < 100; i70++) {
+    var f72 = f57(n18, n18, n16, 0);
 }
-function f61(p62, p63 = Object) {
-    let f64 = Int16Array;
-    var o66 = new f64(1);
-    o15.__proto__;
-    return 256;
-}
-for (let i68 = 0; i68 < 10; i68++) {
-    f54(s7, s7, arr2, f16);
-}
-for (let i71 = 0; i71 < 100; i71++) {
-    let n73 = f61(f61, Object);
-}
-__probe("warm", f61, f54, o52, n51, n38, n31);
-var n74 = f61(f16);
-var o75 = f54(s7, "è\\å\u001e򯬟", arr28, b8);
-__probe("end", o75, n74, f61, f54, o52, n51);
+__probe("warm", f57, f50, s49, s48, s47, s46);
+var f73 = f57();
+let s74 = f50(s47, f4, 0, n17);
+__probe("end", s74, f73, f57, f50, s49, s48);
