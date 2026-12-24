@@ -99,12 +99,13 @@ def arrow_function(draw, b: Builder) -> Var:
            source="CodeGenerators.swift:1765")
 @st.composite
 def generator_function(draw, b: Builder) -> Var:
-    """A generator function yielding values, then called."""
-    params, types, defaults = draw(parameters(b))
-    with b.generator_function(params, named=draw(maybe(0.5)), types=types, defaults=defaults) as (f, args):
+    """A generator function yielding values, then called; one in five is strict."""
+    strict = draw(maybe(0.2))
+    params, types, defaults = draw(parameters(b, simple=strict))        # "use strict" needs a simple parameter list
+    with b.generator_function(params, named=draw(maybe(0.5)), strict=strict, types=types, defaults=defaults) as (f, args):
         draw(nested(b))
         if draw(st.booleans()):
-            b.yield_(draw(variable(b)))
+            b.yield_(None if draw(maybe(0.2)) else draw(variable(b)))      # one in five a bare `yield`
         else:
             b.yield_each(b.create_array(draw(st.lists(variable(b), min_size=1, max_size=5))))
         if b.visible():
@@ -168,7 +169,11 @@ def method_call(draw, b: Builder, obj: Var) -> Var | None:
     if not methods:
         return None
     m = pick(draw, methods)
-    return b.call_method(obj, m, draw(method_arguments(b, m)), receiver_optional=draw(maybe(0.05)))
+    # `obj?.m(args)` and `obj.m?.(args)`, the optional call of a method: where the optional call of a
+    # computed member turned out wrong in both modes (optional_element_call)
+    optional = syntax_ok("optional-chaining")
+    return b.call_method(obj, m, draw(method_arguments(b, m)), receiver_optional=optional and draw(maybe(0.05)),
+                         call_optional=optional and draw(maybe(0.05)))
 
 
 @generator("computed_method_call", family="calls", weight=10, inputs=(OBJECT,), source="CodeGenerators.swift:2305")
@@ -186,16 +191,16 @@ def computed_method_call(draw, b: Builder, obj: Var) -> Var | None:
 @generator("return", family="calls", weight=3, inputs=(ANY,), context=Context.SUBROUTINE, source="CodeGenerators.swift:2429")
 @st.composite
 def return_(draw, b: Builder, x: Var) -> None:
-    """`return x` (or a bare return)."""
-    b.do_return(x if draw(maybe(0.9)) else None)
+    """`return x`, or one time in four a bare `return`."""
+    b.do_return(x if draw(maybe(0.75)) else None)
 
 
 @generator("yield", family="calls", weight=5, inputs=(ANY,), context=Context.GENERATOR_FUNCTION, toggle="generators",
            source="CodeGenerators.swift:2439")
 @st.composite
 def yield_(draw, b: Builder, x: Var) -> Var:
-    """`yield x`."""
-    return b.yield_(x if draw(maybe(0.9)) else None)
+    """`yield x`, or one time in four a bare `yield`."""
+    return b.yield_(x if draw(maybe(0.75)) else None)
 
 
 @generator("yield_each", family="calls", weight=5, required=(ARRAY,), context=Context.GENERATOR_FUNCTION, toggle="generators",
@@ -230,7 +235,7 @@ def function_with_arguments_access(draw, b: Builder) -> Var:
     return f
 
 
-@generator("new_target", family="calls", weight=3, context=Context.SUBROUTINE, source="CodeGenerators.swift:3599",
+@generator("new_target", family="calls", weight=8, context=Context.SUBROUTINE, source="CodeGenerators.swift:3599",
            syntax="new-target")
 def new_target(b: Builder) -> Var:
     """`new.target`."""

@@ -453,11 +453,37 @@ def method_arguments(draw, b: Builder, m, limit: int = 3) -> list[Var]:
 
 
 # ------------------------------------------------------------------------------- code
+# A loop, a switch case, a function, a generator function: what `break`, `continue`, `return`, `yield`,
+# `arguments` and `new.target` need around them.
+JUMP_CONTEXTS = Context.LOOP | Context.SWITCH_CASE | Context.SUBROUTINE | Context.GENERATOR_FUNCTION
+JUMP_SHARE = 1 / 12
+_JUMPS: dict[int, tuple[GeneratorSpec, ...]] = {}
+
+
+def jump_generators(pool: Sequence[GeneratorSpec]) -> tuple[GeneratorSpec, ...]:
+    """The pool's generators that need a loop, a switch case or a function around them, each once, in pool order."""
+    found = _JUMPS.get(id(pool))
+    if found is None:
+        found = _JUMPS[id(pool)] = tuple(dict.fromkeys(g for g in pool if g.context & JUMP_CONTEXTS))
+    return found
+
+
 @st.composite
 def one_statement(draw, b: Builder, pool: Sequence[GeneratorSpec]) -> None:
     """One generator invocation: index into the fixed pool; an inapplicable pick falls back to
     the first applicable entry; loose inputs are drawn for their types."""
-    spec = pool[draw(st.integers(0, len(pool) - 1))]
+    spec = None
+    if b.context & JUMP_CONTEXTS:
+        # `break` and `continue` are 15 entries of a pool of 1,400 and a loop body is two statements at
+        # most: in 400 programs and 100 lineages none was drawn once (the IL census, 2026-12-24). Where a
+        # loop or a switch case is open, one statement in twelve is one of the generators that needs it.
+        # The same for a function: `return` and `yield` came from the function generators' own last lines
+        # alone, always with a value, and the generators `return` and `yield` (a bare one sometimes) from none.
+        own = [g for g in jump_generators(pool) if g.applicable(b)]
+        if own and draw(maybe(JUMP_SHARE)):
+            spec = pick(draw, own)
+    if spec is None:
+        spec = pool[draw(st.integers(0, len(pool) - 1))]
     if not spec.applicable(b):
         spec = fallback(pool, b)
         if spec is None:

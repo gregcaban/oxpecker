@@ -131,7 +131,7 @@ def repeat_loop(draw, b: Builder) -> None:
 def loop_break(draw, b: Builder) -> None:
     """`break` or `break label` inside a loop."""
     labels = loop_labels(b)
-    if labels and draw(maybe(0.2)):
+    if labels and draw(maybe(0.5)):
         b.break_(pick(draw, labels))
     else:
         b.break_()
@@ -142,7 +142,7 @@ def loop_break(draw, b: Builder) -> None:
 def loop_continue(draw, b: Builder) -> None:
     """`continue` or `continue label` inside a loop."""
     labels = loop_labels(b)
-    if labels and draw(maybe(0.2)):
+    if labels and draw(maybe(0.5)):
         b.continue_(pick(draw, labels))
     else:
         b.continue_()
@@ -197,7 +197,7 @@ def conditional_throw(draw, b: Builder, cond: Var) -> None:
         b.throw(draw(variable(b)))
 
 
-@generator("block_statement", family="control", weight=1, block=True, source="CodeGenerators.swift:3338")
+@generator("block_statement", family="control", weight=4, block=True, source="CodeGenerators.swift:3338")
 @st.composite
 def block_statement(draw, b: Builder) -> None:
     """A bare block `{ ... }`, possibly labelled and broken out of."""
@@ -216,6 +216,9 @@ def switch(draw, b: Builder, value: Var) -> None:
         for c in cases:
             with sw.case(c, falls_through=draw(maybe(0.1))):
                 draw(nested(b))
+                if draw(maybe(0.25)):             # a break of its own, with statements after it that never run
+                    b.switch_break()
+                    draw(nested(b))
         if draw(maybe(0.5)):
             with sw.default(falls_through=draw(maybe(0.1))):
                 draw(nested(b))

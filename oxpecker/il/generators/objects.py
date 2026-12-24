@@ -79,7 +79,7 @@ def literal_method(draw, b: Builder) -> None:
     """`key(params) {...}`, sometimes a generator method."""
     frame = b.current_literal
     candidates = [k for k in ORDINARY_KEYS if k not in frame.keys] or list(ORDINARY_KEYS)
-    generator_method = draw(maybe(0.1)) and "generators" in b.options.toggles
+    generator_method = draw(maybe(0.3)) and "generators" in b.options.toggles
     with frame.method(pick(draw, candidates), Parameters(draw(st.integers(0, 2))), generator=generator_method) as (this, args):
         draw(nested(b))
         if b.visible() and draw(maybe(0.8)):
@@ -142,8 +142,8 @@ def property_update(draw, b: Builder, obj: Var) -> None:
 @generator("property_removal", family="properties", weight=5, inputs=(OBJECT,), source="CodeGenerators.swift:1999")
 @st.composite
 def property_removal(draw, b: Builder, obj: Var) -> Var:
-    """`delete obj.key`."""
-    return b.delete_property(obj, draw(a_key(b, obj)))
+    """`delete obj.key`, one time in four `delete obj?.key`."""
+    return b.delete_property(obj, draw(a_key(b, obj)), optional=syntax_ok("optional-chaining") and draw(maybe(0.25)))
 
 
 @generator("property_configuration", family="properties", weight=10, inputs=(OBJECT,), source="CodeGenerators.swift:2007")
@@ -172,8 +172,8 @@ PROPERTY_FLAG_SETS = tuple(PropertyFlag(n) for n in range(8))
 @generator("element_retrieval", family="properties", weight=20, inputs=(OBJECT,), source="CodeGenerators.swift:2051")
 @st.composite
 def element_retrieval(draw, b: Builder, obj: Var) -> Var:
-    """`obj[i]`."""
-    return b.get_element(obj, draw(INDEX_POOL))
+    """`obj[i]`, one time in ten `obj?.[i]`."""
+    return b.get_element(obj, draw(INDEX_POOL), optional=syntax_ok("optional-chaining") and draw(maybe(0.1)))
 
 
 @generator("element_assignment", family="properties", weight=20, inputs=(OBJECT,), source="CodeGenerators.swift:2058")
@@ -193,14 +193,15 @@ def element_update(draw, b: Builder, obj: Var) -> None:
 @generator("element_removal", family="properties", weight=5, inputs=(OBJECT,), source="CodeGenerators.swift:2078")
 @st.composite
 def element_removal(draw, b: Builder, obj: Var) -> Var:
-    """`delete obj[i]`."""
-    return b.delete_element(obj, draw(INDEX_POOL))
+    """`delete obj[i]`, one time in four `delete obj?.[i]`."""
+    return b.delete_element(obj, draw(INDEX_POOL), optional=syntax_ok("optional-chaining") and draw(maybe(0.25)))
 
 
 @generator("computed_property_retrieval", family="properties", weight=20, inputs=(OBJECT, ANY), source="CodeGenerators.swift:2120")
-def computed_property_retrieval(b: Builder, obj: Var, key: Var) -> Var:
-    """`obj[key]`."""
-    return b.get_computed(obj, key)
+@st.composite
+def computed_property_retrieval(draw, b: Builder, obj: Var, key: Var) -> Var:
+    """`obj[key]`, one time in ten `obj?.[key]`."""
+    return b.get_computed(obj, key, optional=syntax_ok("optional-chaining") and draw(maybe(0.1)))
 
 
 @generator("computed_property_assignment", family="properties", weight=20, inputs=(OBJECT, ANY, ANY), source="CodeGenerators.swift:2128")
@@ -217,9 +218,10 @@ def computed_property_update(draw, b: Builder, obj: Var, key: Var) -> None:
 
 
 @generator("computed_property_removal", family="properties", weight=5, inputs=(OBJECT, ANY), source="CodeGenerators.swift:2150")
-def computed_property_removal(b: Builder, obj: Var, key: Var) -> Var:
-    """`delete obj[key]`."""
-    return b.delete_computed(obj, key)
+@st.composite
+def computed_property_removal(draw, b: Builder, obj: Var, key: Var) -> Var:
+    """`delete obj[key]`, one time in four `delete obj?.[key]`."""
+    return b.delete_computed(obj, key, optional=syntax_ok("optional-chaining") and draw(maybe(0.25)))
 
 
 @generator("prototype_access", family="properties", weight=10, inputs=(OBJECT,), source="CodeGenerators.swift:3159")
