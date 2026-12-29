@@ -194,7 +194,7 @@ def cmd_loop(args) -> None:
         summary = fz.fuzz(corpus_dir=corpus, options=GenOptions(), seconds=args.seconds, seed=args.seed,
                           known=index.signatures, related_index=index, findings_dir=out / "findings",
                           client=client, runner=runner, quiet=True, verdict=verdict, judge_findings=judge.available(),
-                          pipeline=not args.no_pipeline, generators=args.workers, shrink_process=args.shrink_process,
+                          pipeline=not args.no_pipeline, generators=args.workers, shrink_process=args.shrink_process, fault_cap=args.fault_cap,
                           rare_energy=not args.no_rare_energy)
         wall = time.perf_counter() - started
     rows = [(k, v, t.calls[k]) for k, v in t.total.items()]
@@ -479,6 +479,7 @@ def main() -> None:
     lp.add_argument("--no-pipeline", action="store_true", help="draw and run in turn, as before pipelining")
     lp.add_argument("--workers", type=int, default=0, help="generator processes (oxpecker fuzz --workers)")
     lp.add_argument("--mode-jvms", action="store_true", help="one JVM per mode (oxpecker fuzz --mode-jvms)")
+    lp.add_argument("--fault-cap", type=int, default=fz.FAULT_CAP, metavar="N", help="oxpecker fuzz --fault-cap")
     lp.add_argument("--shrink-process", action="store_true", help="shrink findings in their own process (oxpecker fuzz --shrink-process)")
     lp.add_argument("--no-rare-energy", action="store_true", help="parents weighted by speed alone (oxpecker fuzz --no-rare-energy)")
     lp.add_argument("--class-compiler", type=int, default=0, metavar="N",

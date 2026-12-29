@@ -617,7 +617,7 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
     if args.against:
         # before the generation layer loads its capability table: it draws from what both Rhinos have
         os.environ[crossver.BASELINE_ENV] = args.against
-    from .fuzz import fuzz
+    from .fuzz import FAULT_CAP, fuzz
     from .harness.client import HarnessClient
     from .harness.compare import compare_run
     from .related import known_index
@@ -661,7 +661,7 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
                        max_depth=args.max_lineage_depth, verdict=verdict, judge_findings=judge_findings,
                        pipeline=args.pipeline, generators=args.workers if args.workers > 1 else 0, wall_ms=args.wall_ms,
                        shrink_process=args.workers > 1 if args.shrink_process is None else args.shrink_process,
-                       rare_energy=args.rare_energy)
+                       rare_energy=args.rare_energy, fault_cap=FAULT_CAP if args.fault_cap is None else args.fault_cap)
     # CPU spent, now that the JVMs and the generator processes have exited and been waited for:
     # this process (picking, comparing; drawing too without --workers) and its children
     t = os.times()
@@ -770,6 +770,9 @@ def main(argv: list[str] | None = None) -> int:
     fz.add_argument("--rare-energy", action=argparse.BooleanOptionalAction, default=True,
                     help="extend more often the corpus entries that found coverage in Rhino classes few entries found any in "
                          "(fuzz.Rarity); on by default")
+    fz.add_argument("--fault-cap", type=int, metavar="N",
+                    help="shrink at most N new findings per coarse signature of a crash or a thrown error in a run; "
+                         "later ones are recorded as found and counted (default 3; 0: no cap)")
     fz.add_argument("--shrink-process", action=argparse.BooleanOptionalAction, default=None,
                     help="shrink and record new findings in a process of their own, with its own JVM, while the loop "
                          "goes on (default: with --workers)")

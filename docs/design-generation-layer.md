@@ -1549,6 +1549,83 @@ change of the generator set is not a seed for a run after it; these runs started
 Generator weights that follow coverage yield, the proposal's other steering idea, cannot be
 changed during a run for the same reason.
 
+**The second round (2026-12-20 and 21).** Read off `oxpecker coverage RUN --lines CLASS:METHOD`,
+which marks the lines of a Rhino method a run never reached: where the method report said
+"47 of the 90 lines of `Parser.parseFunctionParams` never run", the line report showed they were
+every line that handles a default value or a pattern in a parameter list. In an hour and 95,299
+programs no function had either. What was added:
+
+- *Parameter lists and patterns* (`generators/calls.py` `parameters`,
+  `strategies.binding_pattern`): default values, destructured parameters, and inside patterns
+  default values, nesting two deep, computed keys, holes and a rest element. The IL could
+  already say all of it and no generator drew it; the one extension is that a parameter pattern
+  carries inputs of its own (`Parameters.num_inputs`). The first version completed 42 % of the
+  time: a nested pattern over a member that is mostly `undefined` throws, and so does an array
+  pattern over an argument that is not iterable. A nested pattern now always has a default of
+  its kind, and sources and defaults are values known to be of the kind (`strategies.known`).
+- *Four constructs the compiler never generated code for* (`generators/runtime.py`): an
+  assignment to a `const` (new operations `AssignConst` and `IncrementConst`, which must name
+  one where the other assignments may not), empty slots in array literals (`holes` on the two
+  array-literal operations), a parameter of a direct-call target used as a number, and
+  `eval?.(code)`.
+
+Master `4c3d79b`, 27 minutes from an empty corpus, seed 11, five generator processes, a JVM per
+mode, one run a column:
+
+| | before, no class files | after | before, class files 1 in 4 | after |
+|---|---|---|---|---|
+| lines | 58.0 % (29,882) | 58.9 % (30,350) | 58.5 % (30,131) | 59.2 % (30,479) |
+| branches | 52.0 % | 52.7 % | 52.1 % | 52.9 % |
+| runs | 52,096 | 61,203 | 49,009 | 62,102 |
+| corpus entries | 2,235 | 2,406 | 2,087 | 2,191 |
+
+The methods aimed at went from 47 lines never run to 12 (`Parser.parseFunctionParams`), 36 to
+13 (`arrowFunctionParams`), 42 to 7 (`destructuringArray`), 33 to 12 (`destructuringObject`),
+and to none in `BodyCodegen.visitArrayLiteralWithSpread`, `visitSpecialOptionalChainingCall`,
+`visitTypeofname` and `visitSetVar`; what is left in the parser's is error reporting.
+Completion over 600 programs is 66 % with the new forms drawn and 64 % with them switched off
+on the same seeds. Comparing programs that hold a form with programs that do not is not that
+measurement: the first group completes 53 % of the time and the second 71 %, because a program
+with a function of several parameters is a bigger program. Both runs after the change ran about
+a fifth more programs than their counterparts and the cause is not known (program size is the
+same, 46 lines), so some of the gain may be more programs and not other programs.
+
+The loop is repeatable since this round: Hypothesis seeds a run at random unless told, so the
+shrinker's candidates, and with them the programs the runner saw, differed between two runs of
+the loop from one seed. The shrinker is seeded by the choices it shrinks, through the attribute
+`hypothesis.seed()` sets; `seed()` itself also turns the example database off, which is where
+the shrinker reads what to shrink.
+
+**Signatures and the cap per fault (2026-12-22).** One compiled crash
+(a number-typed computed key beside a rest element in a pattern, master only) was 36 of the 71
+hard records of the first campaign of the second round and 67 of the 102 of the second, a
+signature per function name, because the JVM's verifier names the generated class and method
+in its message; the second campaign waited 323 seconds after its 1,620 for them to be shrunk.
+A crash's signature is now its exception class and the first line of the message, a status
+difference names what was thrown, and of the findings whose signature carries a message three
+per coarse signature are shrunk in a run (`docs/implementation-generation-layer.md`). The first
+campaign's configuration again (`runs/gen-cov-h-new`, no class files):
+
+| | before (`gen-cov-e-new`) | after (`gen-cov-h-new`) |
+|---|---|---|
+| hard records | 71 | 27 |
+| of them the compiled `VerifyError` | 36 | 1, not shrunk: its regression's signature is known |
+| new findings | 66 (3 recorded as found) | 10 (1 recorded as found) |
+| findings over the cap | | 0 |
+| wall time for 1,620 seconds | 1,622.6 | 1,624.1 |
+| runs | 61,203 | 33,701 |
+
+The runs and the coverage of the second column are not comparable with the first's: another
+project's builds and tests ran on the machine throughout, a program took 24 ms of Rhino's time
+where it had taken 14, and 174 runs passed a second against 110. The loop already
+ran every regression on the current target at its start and took the signatures as known
+(`related.known_index`); a crash that named its class never matched its regression, whose
+class is named after another file, and now does. What the status signatures separated in this
+run: `compiled=throw (TypeError: Cannot convert BigInt to a number)`,
+`interpreted=throw (TypeError: The object is not a string)` and
+`interpreted=throw (InternalError: Invalid JavaScript value of type org.mozilla.javascript.EcmaError)`,
+which were one signature each way before.
+
 ## 27. Open items
 
 - The findings of the December campaigns are triaged (`docs/findings-explained.md` §7): the 49
@@ -1567,7 +1644,31 @@ changed during a run for the same reason.
   watchdog, which costs a JVM restart. (The timeout during the promise jobs that was reported
   as an interpreter crash is fixed: `RhinoCompat.drainMicrotasks` rethrows the cause.)
 - Coverage is near its plateau for this generator set at an hour on master (59.2 % of lines
-  against 58.5 % at 27 minutes).
+  against 58.5 % at 27 minutes, before the second round).
+- Of the 41 % of master's lines no run reaches (21,049 in the last campaign of the second
+  round), about 3,300 are a second interpreter (`InterpreterV2`, its instruction classes,
+  `CallFrameV2`) that the pinned commit holds and cannot select; upstream made it selectable on
+  2026-12-20 (`EvaluationMethod.InterpreterV2`). About 2,850 are embedding API and tooling
+  (`IdScriptableObject`, `JavaAdapter`, source maps, CommonJS, serialization, the debugger),
+  about 900 need another language version or E4X, and about 14,000 are spread thin over
+  everything else: after `Parser` (926, mostly error paths and legacy syntax) and `TokenStream`
+  (794) no class has more than 720 and no method more than 110.
+- The two campaigns of 2026-12-21 are triaged no further than the Symbol computed key
+  (`docs/findings-explained.md` section 5.14).
+- What no generator draws although the IL can say it, from a first count over 600 programs and
+  150 lineages: optional calls of methods and optional element reads and deletes, generator
+  methods and computed members in object literals, member targets in patterns, a bare `return`
+  and a bare `yield`, `Object.defineProperty` with an index or a computed key. Five operation
+  classes are emitted by nothing (`LoopBreak`, `LoopContinue`, `SwitchBreak`, `Directive`,
+  `CreateNamedVariable`).
+- A fault both modes share is invisible to the loop. Five are known, none found by it (two
+  numeric-key faults in object patterns read off the parser, `o["g"]?.()`, three regexps the
+  spec allows, a regexp literal in a class file).
+- Lineage shrinking took 12 % and 24 % off the instructions of the findings of the two
+  campaigns of 2026-12-21; the source pass does the rest. Not looked into.
+- `test_generator_alone_verifies_lifts_and_emits_its_operations` fails for one generator in
+  some runs of the whole suite and passes alone. Draws are seeded, so something outside the
+  seed reaches them.
 - The run-to-run spread of coverage is not measured: one run per configuration so far.
 - The core runtime still has the most lines never run (`ScriptRuntime` 743, `Interpreter` 585,
   `ScriptableObject` 528): what the method report lists now is E4X, `for each`, array
@@ -1577,8 +1678,8 @@ changed during a run for the same reason.
 
 - Size `fuzz.LineageCache` to the corpus (or bound it by bytes) and measure the run rate before
   and after. The largest known win.
-- Finding signatures: a status-only signature should carry the thrown error's name and message;
-  a value diff that prints an object should not depend on the prototype's name.
+- Finding signatures: a value diff that prints an object should not depend on the prototype's
+  name. (A status-only signature carries the thrown error's name and message since 2026-12-22.)
 - Source-level shrinking only deletes whole statements. Add unwrapping (a loop or block to its
   body, a function to its body called once), replacing an unbound name by a literal, and
   dropping unused declarations; and never delete a declaration a surviving `__probe` still

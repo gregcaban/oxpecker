@@ -57,6 +57,8 @@ MAX_DEPTH = 20            # safety cap on a lineage's depth across extension rou
 WALL_MS = 1500            # a mode's time limit in the loop. A program takes 10 ms at the median and 100 at
                           # the 99th percentile; the 0.1 % that ran to the general 5 s limit and the 3 s
                           # watchdog after it took 29 % of a run's time, each holding up the only JVM
+FAULT_CAP = 3             # new findings shrunk per coarse signature of a crash or a thrown error in a run
+                          # (fuzz's `fault_cap`): one compiled crash was 67 of a campaign's 102 hard records
 CHECKPOINT_SECONDS = 20.0 # the coverage store is saved for a restarted JVM at most this often
 DATABASE_KEY = b"oxpecker.fuzz.lineage"     # the lineage test's database key for the shrink runs
 SECONDARY_KEY = DATABASE_KEY + b".secondary"   # where the failing choices go: an example under the
@@ -681,7 +683,8 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
          runner: Runner | None = None, client=None, quiet: bool = False,
          max_depth: int = MAX_DEPTH, verdict: Callable[[Any], Verdict] = compare_run,
          judge_findings: bool = False, pipeline: bool = True, generators: int = 0,
-         wall_ms: int = WALL_MS, shrink_process: bool = False, rare_energy: bool = True) -> dict[str, Any]:
+         wall_ms: int = WALL_MS, shrink_process: bool = False, rare_energy: bool = True,
+         fault_cap: int = FAULT_CAP) -> dict[str, Any]:
     """Run the loop. `runner` (or a `HarnessClient` in `client`) runs programs; without either a
     coverage-enabled client is started. `steps` is the mutation steps per round (a fresh lineage
     or one extension), `max_depth` the safety cap on a lineage's depth over all rounds (G49).
@@ -696,6 +699,9 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
     own JVM, while the loop goes on (shrinking four findings took 28 % of a three-minute run, most
     of it Hypothesis drawing candidates here while the JVMs and the generators waited); the run
     ends when the findings still being shrunk are done.
+    `fault_cap`: of the new findings whose signature carries a message (a crash, a status difference
+    with something thrown; `Verdict.message_fault`), this many per coarse signature are shrunk in a
+    run, and the later ones are recorded as found and counted (`findings-capped`); 0 for no cap.
     Returns the summary also written to `last-run.json`."""
     rng = Random(seed)
     corpus = Corpus(corpus_dir)
@@ -738,6 +744,7 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
     productive: Counter[str] = Counter()     # steps of the entries added to the corpus this run
     shrinks: ProcessPoolExecutor | None = None      # with `shrink_process`: where new findings are shrunk
     shrinking: list[tuple[Any, Any, Observation]] = []   # (future, the finding's lineage, its run) not yet reported
+    shrunk_per_fault: Counter[str] = Counter()   # coarse signature -> new findings handed to the shrinker (fault_cap)
 
     def reported(report: dict[str, Any]) -> None:
         """A finding shrunk and recorded (`shrink_and_record`): counted and printed."""
@@ -836,10 +843,21 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
                 findings.record(lineage, obs.run, v, out_dir=findings_dir)
             else:
                 known.add(sig)
-                stats["new-findings"] += 1
                 if parent is not None:
                     parent.found.append(sig)
-                if shrinks is not None:
+                fault = v.message_fault()
+                if fault_cap and fault is not None and shrunk_per_fault[fault] >= fault_cap:
+                    # one fault worded another way, most likely: in the log with its program, not shrunk
+                    stats["findings-capped"] += 1
+                    findings.record(lineage, obs.run, v, out_dir=findings_dir)
+                    capped = True
+                else:
+                    stats["new-findings"] += 1
+                    shrunk_per_fault[fault or ""] += 1
+                    capped = False
+                if capped:
+                    pass
+                elif shrinks is not None:
                     # shrunk and recorded in the shrink process while the loop goes on
                     shrinking.append((shrinks.submit(shrink_finding, encode(choices), lineage.cap, v.coarse_signature()),
                                       lineage, obs))

@@ -35,6 +35,10 @@ class Verdict:
             first = (self.java_type_diff or self.reasons or [""])[0]
         else:
             first = (self.reasons or self.java_type_diff or [""])[0]
+        if _MESSAGE_REASON.match(first):
+            # An engine exception's or a thrown error's message: every digit goes, a generated name's
+            # too (`"v12" is not defined`), and zero is no class of its own here.
+            return f"{self.kind}:" + re.sub(r"[0-9]+", "#", _GENERATED_CLASS.sub(r"\1#", first))
         first = re.sub(r"trace\[\d+\]", "trace[]", first)
         first = re.sub(r"arg\d+", "arg", first)
         first = re.sub(r"java\[\d+\]", "java[]", first)
@@ -66,6 +70,15 @@ class Verdict:
         head = re.sub(r"arg\d+", "arg", head)
         return f"{self.kind}:{head}"
 
+    def message_fault(self) -> str | None:
+        """The coarse signature of a verdict whose signature carries a message (a crash, a status
+        difference with something thrown), else None. One Rhino fault can word its message in many
+        ways (a class, a property or a variable named in it), so the loop shrinks only so many
+        findings of one such coarse signature in a run (`fuzz(fault_cap=)`)."""
+        first = (self.reasons or [""])[0]
+        m = _MESSAGE_REASON.match(first)
+        return self.coarse_signature() if m and (m.group(2) != "status " or re.search(r" vs \S+ \(", first)) else None
+
     def pretty(self) -> str:
         s = self.kind.upper()
         if self.reasons:
@@ -73,6 +86,34 @@ class Verdict:
         if self.java_type_diff:
             s += " [java types: " + "; ".join(self.java_type_diff) + "]"
         return s
+
+
+# Reasons that carry a message: `MODE crashed: CLASS: first line` and `status A=throw vs B=ok (Error:
+# message)`, behind crossver's `BASE->CAND MODE: ` when two Rhinos are compared.
+_MESSAGE_REASON = re.compile(r"(\S+->\S+ \w+: )?(status |[\w.@-]+ crashed: )")
+# The class Rhino generates for a compiled script is named after the source (`case_js_17`, a
+# regression's file name), and its methods after the script's functions (`_c_f2_1`).
+_GENERATED_CLASS = re.compile(r"(org[./]mozilla[./]javascript[./]gen[./])[\w$.]+")
+
+
+def crash_reason(o: Outcome) -> str:
+    """`MODE crashed: CLASS: the first line of the message`. The first line only: the JVM's verifier
+    goes on to name the generated class and method (`Location: .../gen/case_js_17._c_f2_1(...)`),
+    its reason, the frame and the bytecode, which made one Rhino fault a signature per function
+    name (36 of the 71 hard records of a campaign on 2026-12-21). The run's record keeps it all."""
+    ee = o.engineException or {}
+    message = ee.get("message")
+    lines = str(message).strip().splitlines()          # no message is `None`, as before
+    first = lines[0].strip() if lines else ""
+    return f"{o.mode} crashed: {ee.get('clazz')}: {first[:160]}"
+
+
+def _thrown_message(o: Outcome) -> str | None:
+    """`Name: message` of what a mode threw, one line, for a status reason."""
+    if not o.thrown:
+        return None
+    message = " ".join(str(o.thrown.get("message") or "").split())
+    return f"{o.thrown.get('name')}: {message[:120]}" if message else str(o.thrown.get("name"))
 
 
 def _thrown_sig(o: Outcome) -> tuple[str | None, str | None]:
@@ -106,11 +147,7 @@ def compare(a: Outcome, b: Outcome, *, strict_java_types: bool = False, strict_m
     if a.status == "fallback" or b.status == "fallback":
         return Verdict(SKIP, [f"{'/'.join(o.mode for o in (a, b) if o.status == 'fallback')} fell back to the interpreter"])
     if a.status == "crash" or b.status == "crash":
-        for o in (a, b):
-            if o.status == "crash":
-                ee = o.engineException or {}
-                reasons.append(f"{o.mode} crashed: {ee.get('clazz')}: {str(ee.get('message'))[:120]}")
-        return Verdict(HARD, reasons)
+        return Verdict(HARD, [crash_reason(o) for o in (a, b) if o.status == "crash"])
 
     slow = {"timeout", "resource"}
     if a.status in slow and b.status in slow:
@@ -132,7 +169,11 @@ def compare(a: Outcome, b: Outcome, *, strict_java_types: bool = False, strict_m
     if a.status != b.status:
         def st(o: Outcome) -> str:
             return o.status + (f"({o.reason})" if o.status == "unsupported" else "")
-        reasons.append(f"status {a.mode}={st(a)} vs {b.mode}={st(b)}")
+        # With what was thrown, name and message: without it every program one mode throws on and
+        # the other runs shared one signature, whatever the error (the relop bug hid for a day
+        # under `ok vs throw`). Not beside `unsupported`, an expected difference (continuations).
+        thrown = [t for t in (_thrown_message(a), _thrown_message(b)) if t] if "unsupported" not in (a.status, b.status) else []
+        reasons.append(f"status {a.mode}={st(a)} vs {b.mode}={st(b)}" + (f" ({' / '.join(thrown)})" if thrown else ""))
         if a.thrown or b.thrown:
             reasons.append(f"thrown {_thrown_sig(a)[0]} vs {_thrown_sig(b)[0]}")
         return Verdict(HARD, reasons)
