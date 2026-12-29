@@ -820,8 +820,6 @@ def _lift_range(code: tuple[Instruction, ...], start: int, end: int, an: Analysi
             frames.pop()
             w.leave_block()
             w.emit_raw("}" if function_forms.pop() else "};")
-        elif isinstance(op, O.Directive):
-            w.emit('"use strict";')
         elif isinstance(op, O.Return):
             w.emit(f"return {arg(0)};" if ins else "return;")
         elif isinstance(op, O.Yield):

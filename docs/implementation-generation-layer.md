@@ -84,7 +84,7 @@ minus what Rhino lacks (classes, async, private fields, modules) plus oxpecker's
 
 Enums are the closed vocabularies: `UnaryOperator`, `BinaryOperator`, `Comparator`,
 `RegExpFlag` (Rhino's six flags), `PropertyFlag`, `PropertyType`, `DeclarationKind`, `Lift`,
-`ForEachKind`, `Radix`, `FloatStyle`, `DirectiveKind`, `ProbeLabel`, `Context` (a `Flag`).
+`ForEachKind`, `Radix`, `FloatStyle`, `ProbeLabel`, `Context` (a `Flag`).
 Destructuring patterns are small dataclasses (`ObjectPattern`, `ArrayPattern`, ...).
 
 The only text fields are `LoadString.value`, `LoadRegExp.pattern` and

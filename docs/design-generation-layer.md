@@ -207,7 +207,7 @@ Names and input/output layouts follow FuzzIL so the Swift source stays the refer
 | arrays, strings | `CreateArray` 1010, `CreateIntArray` 1024, `CreateFloatArray` 1035, `CreateArrayWithSpread` 1046, `CreateTemplateString` 1063 |
 | properties | `GetProperty` 1082, `SetProperty` 1099, `UpdateProperty` 1117, `DeleteProperty` 1136, `ConfigureProperty` 1180, `GetElement` 1195, `SetElement` 1212, `UpdateElement` 1229, `DeleteElement` 1248, `ConfigureElement` 1265, `GetComputedProperty` 1280, `SetComputedProperty` 1295, `UpdateComputedProperty` 1310, `DeleteComputedProperty` 1327, `ConfigureComputedProperty` 1342 |
 | tests | `TypeOf` 1355, `Void` 1363, `TestInstanceOf` 1371, `TestIn` 1379 |
-| functions | `Begin/EndPlainFunction` 1504/1507, `Begin/EndArrowFunction` 1527/1530, `Begin/EndGeneratorFunction` 1535/1544, `Directive` 1616 (`"use strict"` only, as FuzzIL), `Return` 1631, `Yield` 1647, `YieldEach` 1663 |
+| functions | `Begin/EndPlainFunction` 1504/1507, `Begin/EndArrowFunction` 1527/1530, `Begin/EndGeneratorFunction` 1535/1544 (FuzzIL's `Directive` 1616 is the `strict` flag of the two function operations), `Return` 1631, `Yield` 1647, `YieldEach` 1663 |
 | calls | `CallFunction` 1682, `Construct` 1749, `CallMethod` 1799, `CallComputedMethod` 1902; the `…WithSpread` call forms are kept as ops but **off by default** (§3.3 note) |
 | operators | `UnaryOperation` 2020, `BinaryOperation` 2054, `TernaryOperation` 2066, `Reassign` 2075, `Update` 2084, `Compare` 2120 |
 | super (object-literal methods, context METHOD) | `CallSuperMethod` 2181, `GetSuperProperty` 2393, `SetSuperProperty` 2404, `SetComputedSuperProperty` 2415, `GetComputedSuperProperty` 2423, `UpdateSuperProperty` 2431 |
@@ -503,7 +503,7 @@ class Builder:
     def call_function(f, args, optional=False) -> Var; construct(c, args); call_method(o, m: Method, args, ...); call_computed_method(o, key, args)
     def create_array(elems, spreads=None) -> Var; create_template(parts: tuple[str,...], values) -> Var
     def destruct(source, pattern) -> tuple[Var, ...]; destruct_and_reassign(source, pattern, targets)
-    def do_return(v=None); yield_(v=None) -> Var; yield_each(v); throw(v); directive_strict()
+    def do_return(v=None); yield_(v=None) -> Var; yield_each(v); throw(v)
     def probe(label: ProbeLabel)
     # blocks (context managers; every Begin has its End emitted on exit)
     with b.plain_function(params: Parameters, name=False, strict=False) as (f, args):   # args are declared variables
@@ -807,7 +807,8 @@ Fuzzilli's `JavaScriptWriter` (`JavaScriptLifter.swift:2582-3062`) is the model,
   reproducer is the same program without probe statements; nothing else changes shape.
 - `// [generator]` comments per top-level statement from provenance, and `// step k: <mutator>`
   on instructions a surviving mutation step touched.
-- A strict program starts with `"use strict";`; a strict function gets `Directive`. The builder
+- A strict program starts with `"use strict";`; a strict function (the `strict` flag of its
+  operation, which asks for a simple parameter list) starts its body with the same line. The builder
   tracks strictness per frame (D29) so sloppy-only ops are never emitted into strict code.
 
 ### 8.4 Lifter guards
@@ -854,7 +855,7 @@ Written with the first operations, before any generator (brief part 3):
 
 1. **No text-carrying op exists**: a test enumerates `ops.py` and asserts no operation has a
    `str` field other than `LoadString.value`, `LoadRegExp.pattern`, `CreateTemplateString.parts`,
-   `Directive`, `Builtin.name`, `Key.name`, `Method.name`, `ProbeLabel`; and that every program
+   `Builtin.name`, `Key.name`, `Method.name`, `ProbeLabel`; and that every program
    drawn from every generator contains only those.
 2. **The lint**: an `ast` walk over `oxpecker/il/generators/**`, `templates.py`, `strategies.py`
    fails on any string constant containing a JavaScript token (`{ } ( ) ; => . + - * / % < > = ! & | ^ ~ ?`,
@@ -1041,7 +1042,7 @@ text; a template that wants a numbered probe uses `Probe(label, n)`.
 The complete list of `str` fields in `ops.py`, asserted by guard test 1: `LoadString.value`,
 `LoadRegExp.pattern`, `CreateTemplateString.parts: tuple[str, ...]`, `CreateNamedVariable.name`
 (an identifier drawn from `Keys`' ordinary names; the op stores the `Key`, so even this is a
-`Key`, not a `str`), `Directive.content` (fixed to `USE_STRICT`, an enum member). So the
+`Key`, not a `str`). So the
 *effective* list is two: a string literal's characters and a regexp pattern.
 
 ## 14. `il/program.py`

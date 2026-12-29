@@ -176,10 +176,6 @@ class Lift(Enum):
     CONST = "const"
 
 
-class DirectiveKind(Enum):
-    USE_STRICT = "use strict"
-
-
 class ProbeLabel(Enum):
     STEP = "step"
     END = "end"
@@ -1036,11 +1032,6 @@ class BeginGeneratorFunction(Operation):            # 1535
 @dataclass(frozen=True)
 class EndGeneratorFunction(Operation):              # 1544
     attrs = _BE
-
-
-@dataclass(frozen=True)
-class Directive(Operation):                         # 1616
-    kind: DirectiveKind = DirectiveKind.USE_STRICT
 
 
 @dataclass(frozen=True)

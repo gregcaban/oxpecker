@@ -407,6 +407,16 @@ def test_verify_accepts_and_rejects():
     with pytest.raises(InvalidProgram) as e:
         verify(prog(I(ops.LoadBuiltin(Builtins.MATH), 0), I(ops.BeginWith(), 0), I(ops.EndWith())), strict=True)
     assert e.value.kind == "strict"
+    # a function that is strict by its own directive has a simple parameter list
+    verify(prog(I(ops.BeginPlainFunction(ops.Parameters(1), strict=True), 0, 1), I(ops.EndPlainFunction())))
+    verify(prog(I(ops.BeginPlainFunction(ops.Parameters(1, has_rest=True)), 0, 1), I(ops.EndPlainFunction())), strict=True)
+    for begin, end in ((ops.BeginPlainFunction, ops.EndPlainFunction), (ops.BeginGeneratorFunction, ops.EndGeneratorFunction)):
+        with pytest.raises(InvalidProgram) as e:
+            verify(prog(I(begin(ops.Parameters(1, has_rest=True), strict=True), 0, 1), I(end())))
+        assert e.value.kind == "strict"
+        with pytest.raises(InvalidProgram) as e:                       # the default's value is the operation's input
+            verify(prog(I(ops.LoadNull(), 0), I(begin(ops.Parameters(1, default_indices=(0,)), strict=True), 0, 1, 2), I(end())))
+        assert e.value.kind == "strict"
 
 
 def test_verify_allows_what_merely_may_throw():
