@@ -1,5 +1,6 @@
-// oxpecker-expect[master-next]: equal
+// oxpecker-expect[master]: equal
 // oxpecker-expect[1.9.2]: equal
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream, the three modes agree; the file stays for the Rhino named below.
 // Rhino b95f75d: object-rest destructuring (`var { [sym]: _, ...rest } = proxy`) over a Proxy
 // whose `ownKeys` trap returns a Symbol copies data properties via CopyDataProperties, which must
 // call the `getOwnPropertyDescriptor` trap once per *non-excluded* key:

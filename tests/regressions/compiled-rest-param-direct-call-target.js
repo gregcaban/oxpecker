@@ -1,3 +1,5 @@
+// oxpecker-expect[master]: java-types
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream; what is left is a difference of Java types (trace[0] arg1 Double vs Integer).
 // Rhino 1.9.2: in compiled mode a function with a rest parameter that is also called by name from
 // inside another function (which makes it an optimizer direct-call target) binds the rest
 // parameter to the first extra argument itself instead of an array of all the extra arguments.

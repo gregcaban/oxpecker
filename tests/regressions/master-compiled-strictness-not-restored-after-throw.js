@@ -1,4 +1,6 @@
+// oxpecker-expect[master]: java-types
 // oxpecker-expect[1.9.2]: equal
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream; what is left is a difference of Java types (interpreted-v2 alone: trace[0] arg1 Integer vs Double).
 // Rhino master 4c3d79b, compiled mode: a function that exits by an exception leaves the
 // context's strictness as its own, for the rest of the top-level call. After a strict function
 // has thrown, sloppy code behaves as strict where Rhino asks the context at run time: a write to

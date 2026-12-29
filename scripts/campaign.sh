@@ -8,7 +8,7 @@
 #                                                               OXPECKER_RHINO_BASELINE=TARGET also runs every program
 #                                                               there, a changed mode being a finding (fuzz --against)
 #   scripts/campaign.sh long NAME [HOURS]                       the standard long run (default 1 hour): `start --fresh` on
-#                                                               master-next unless OXPECKER_RHINO names a target (three modes
+#                                                               master unless OXPECKER_RHINO names a target (three modes
 #                                                               there: two interpreters and the compiler), seed 11, five
 #                                                               generator processes, a JVM per mode, the shrink process, one
 #                                                               compiled program in four through class files; engine262
@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 CMD="${1:-}"; NAME="${2:-}"
 [ -n "$CMD" ] && [ -n "$NAME" ] || { sed -n '3,22p' "$0"; exit 2; }
 # The standard long run. One place says what it is: change it here, not on the command line.
-LONG_TARGET=master-next
+LONG_TARGET=master
 LONG_ARGS="--workers 5 --seed 11 --class-compiler 4"
 if [ "$CMD" = long ]; then
     OXPECKER_RHINO="${OXPECKER_RHINO:-$LONG_TARGET}" exec "$0" start "$NAME" "${3:-1}" --fresh $LONG_ARGS

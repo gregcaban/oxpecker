@@ -1,3 +1,5 @@
+// oxpecker-expect[master]: java-types
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream; what is left is a difference of Java types (interpreted-v2 alone: trace[0] arg1 Integer vs Double).
 // Rhino 1.9.2: in compiled mode an object-literal method that refers to `super` inside a `with`
 // block or inside the body of a `for (let ...)` loop crashes at the super reference with
 // java.lang.ClassCastException "NativeWith cannot be cast to NativeCall", which the script

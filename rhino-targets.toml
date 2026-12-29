@@ -9,16 +9,11 @@ maven = "1.9.2"                                       # org.mozilla:rhino from M
 
 [targets.master]
 git = "https://github.com/mozilla/rhino.git"
-# Pinned: bump it deliberately, then `oxpecker xver tests/regressions` to re-measure what changed.
-ref = "4c3d79b3dbfde083582f1bfe1e4c9e028f5f7ef8"     # 2026-11-08
-
-# Upstream since the second interpreter can be selected (EvaluationMethod.InterpreterV2, upstream
-# commit 2a0c667d66 of 2026-12-20): the target the mode `interpreted-v2` exists on. Beside `master`
-# and not in its place, so `oxpecker xver --targets master,master-next tests/regressions` shows what
-# a month of upstream changed for the two older modes before anything depends on it. Pinned per
-# campaign; move it deliberately, with xver between the old and the new commit.
-[targets.master-next]
-git = "https://github.com/mozilla/rhino.git"
-ref = "d98cf9da4eb443068efea04cd43cceee3b29779e"     # 2026-12-21
-modes = ["interpreted", "compiled", "interpreted-v2"]  # what a run compares here; elsewhere the first two
-expect-as = "master"                                 # a regression's `oxpecker-expect[master]` holds here unless it has its own line
+# Pinned: bump it deliberately. Build the new commit as a target of its own first
+# (`expect-as = "master"` gives it master's expectation headers), read
+# `oxpecker xver --targets master,NEW tests/regressions --headers -v`, then move the pin, rewrite
+# the `oxpecker-expect[master]` headers, probe the capability table and regenerate the golden programs.
+ref = "a2b607f3c5ac1e7152bd661b2e5d60fe09b77c83"     # 2026-12-29
+# What a run compares here; elsewhere the first two. `interpreted-v2` is Rhino's second
+# interpreter (EvaluationMethod.InterpreterV2, upstream since commit 2a0c667d66 of 2026-12-20).
+modes = ["interpreted", "compiled", "interpreted-v2"]

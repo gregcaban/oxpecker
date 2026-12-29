@@ -1,4 +1,5 @@
-// oxpecker-expect[master-next]: equal
+// oxpecker-expect[master]: equal
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream, the three modes agree; the file stays for the Rhino named below.
 // Rhino 1.9.2: `new Date(year, month)` with both arguments -2147483648 crashes both modes with
 // java.lang.IllegalStateException "FAILED ASSERTION" (a Kit.codeBug), which the script cannot
 // catch. Either argument alone with an ordinary value for the other (`new Date(-2147483648, 0)`,

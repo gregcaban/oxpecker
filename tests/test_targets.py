@@ -31,18 +31,23 @@ def test_the_default_target_falls_back_to_the_plain_fatjar(tmp_path, monkeypatch
     assert targets.jar(targets.default()).name == f"harness-{targets.default()}.jar"
 
 
-def test_expectation_headers_per_target_win_over_the_general_one():
+def test_expectation_headers_per_target_win_over_the_general_one(tmp_path, monkeypatch):
     src = "// oxpecker-expect: java-types\n// oxpecker-expect[master]: equal\n// a note\nvar x = 1;\n"
     assert targets.expected_kind(src, "master") == "equal"
     assert targets.expected_kind(src, "1.9.2") == "java-types"
     assert targets.expected_kind("var x = 1;\n", "master") == "hard"
-    # master-next is a later commit of master (`expect-as`): master's line holds there, its own wins
-    assert targets.get("master-next").expect_as == "master"
-    assert targets.expected_kind(src, "master-next") == "equal"
-    assert targets.expected_kind("// oxpecker-expect[master-next]: hard\n" + src, "master-next") == "hard"
-    assert targets.expected_kind("// oxpecker-expect[1.9.2]: equal\nvar x;\n", "master-next") == "hard"
     # only the leading comment lines count
     assert targets.expected_kind("var x;\n// oxpecker-expect[master]: equal\n", "master") == "hard"
+    # a later commit of master as a target of its own, which is how the pin is moved (`expect-as`):
+    # master's line holds there, its own wins
+    registry = tmp_path / "rhino-targets.toml"
+    registry.write_text(targets.REGISTRY.read_text(encoding="utf-8")
+                        + '\n[targets.master-new]\ngit = "x"\nref = "y"\nexpect-as = "master"\n', encoding="utf-8")
+    monkeypatch.setattr(targets, "REGISTRY", registry)
+    assert targets.get("master-new").expect_as == "master"
+    assert targets.expected_kind(src, "master-new") == "equal"
+    assert targets.expected_kind("// oxpecker-expect[master-new]: hard\n" + src, "master-new") == "hard"
+    assert targets.expected_kind("// oxpecker-expect[1.9.2]: equal\nvar x;\n", "master-new") == "hard"
 
 
 def _no_local_jdk(monkeypatch):

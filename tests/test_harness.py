@@ -55,7 +55,7 @@ def test_small_scripts_are_really_compiled(harness):
     assert r.results["interpreted"].compiledActually is False
 
 
-SECOND_INTERPRETER = {"master-next"}      # the targets whose Rhino has the second interpreter
+SECOND_INTERPRETER = {"master"}           # the targets whose Rhino has the second interpreter
 
 
 def test_each_mode_runs_a_script_with_its_own_way_of_running_one(target_harness, rhino_target: str):
@@ -255,8 +255,8 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
     through Rhino's own hook, as `jsc` output is run. A script without a regexp literal runs; one
     with a regexp literal throws NullPointerException ("this.re" is null), on 1.9.2 and on master
     4c3d79b: nothing calls the generated _reInit for class files. ClassFiles calls it itself.
-    Fixed upstream by d98cf9da4e at the latest (target master-next, where the second script runs); when no target
-    is left that has the fault, drop that call and this test."""
+    Fixed upstream by d98cf9da4e at the latest (target master since a2b607f3c5, where the second
+    script runs); when no target is left that has the fault, drop that call and this test."""
     import subprocess
 
     jar = targets.jar(targets.current())
@@ -271,7 +271,7 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
 
     assert "ran " in jsc("var x = 1 + 1; if (x !== 2) throw new Error('bad');")
     out = jsc("var r = /a+/; if (!r.test('caat')) throw new Error('no match');")
-    if targets.current() == "master-next":
+    if targets.current() == "master":
         assert "ran " in out and "NullPointerException" not in out, out[:600]
     else:
         assert "NullPointerException" in out and "this.re" in out, out[:600]
