@@ -276,13 +276,13 @@ seed whose first "one more?" draw was False; pick another seed.
 # needs the harness
 from oxpecker.harness.compare import run_and_compare
 
-verdict, run = run_and_compare(g.source)        # both modes, compared and printed
+verdict, run = run_and_compare(g.source)        # the target's modes, compared and printed
 verdict.kind                                    # 'equal', 'soft', 'java-types', 'hard', 'skip', 'discard'
 verdict.signature()                             # e.g. 'java-types:diff Double vs Integer'
 run.results["compiled"].status                  # 'ok' | 'throw' | 'timeout' | ...
 run.results["compiled"].trace[:2]               # the probe lines, "label | v1 | v2 | ..."
 run.results["interpreted"].thrown               # the exception, if any
-assert set(run.results) == {"interpreted", "compiled"}
+assert set(run.results) >= {"interpreted", "compiled"}      # and "interpreted-v2" on a target that has it
 ```
 
 `run_and_compare` starts one harness client per process on first use and keeps it. The same

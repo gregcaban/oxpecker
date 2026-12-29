@@ -278,13 +278,14 @@ bounds the whole lineage (G49). Mutators are drawn by weight (G50) and each roun
 and rejections are summed per mutator into the run summary (G51). `LineageCache` keeps the lineages behind corpus entries for that, by
 entry id, replaying an entry loaded from disk on first use. `fuzz(corpus_dir=,
 ...)` is the loop: a fresh lineage with `p_new`, otherwise a corpus entry extended; the program
-runs in both Rhino modes through `harness_runner` (any `Runner` will do: the tests use a fake
+runs in the target's modes (two, or three on `master-next`) through `harness_runner` (any `Runner` will do: the tests use a fake
 one with planted probes and a planted bug); new probes add the entry to `corpus.jsonl` (with
 `compact_budget`, shrunk first while it still reaches the probes a re-run reached); a hard
 verdict with an unknown signature is shrunk by `Shrinker` (G36) and recorded with
 `findings.record`. `oxpecker fuzz -o DIR [--iterations N | --seconds S] [--steps K] [--p-new P]
 [--shrink-budget N] [--compact-budget N] [--findings-dir D] [--ignore-known] [--fault-cap N]`
-plus the generation options of `gen`.
+plus the generation options of `gen`; every flag with its default, and what a target, a baseline
+and the judge add, is in the README's "Configuring a run".
 
 Signatures that carry a message (`harness/compare.py`). A crash's reason is `MODE crashed: CLASS:`
 and the first line of the engine exception's message; its signature masks every digit and the
@@ -300,6 +301,25 @@ a variable, one fault can still be several signatures, so of the new findings wh
 carries a message the loop shrinks `fault_cap` (3) per coarse signature in a run
 (`Verdict.message_fault`); the later ones go to `hard.jsonl` with their program, unshrunk, and
 are counted as `findings-capped`. A difference of values is not capped.
+
+Modes and targets. A target in `rhino-targets.toml` may list `modes` (`targets.modes()`): what a
+client runs unless told, and the default of the CLI's `--modes`. `master-next` lists three, the
+interpreter, the compiler and `interpreted-v2`, Rhino's second interpreter; every other target
+runs the first two. `expect-as = "master"` gives a target another's `oxpecker-expect[...]`
+headers where a regression has none of its own. The harness selects the evaluation method by
+name (`RhinoCompat.select`), reports the one a script really came from (`Outcome.evaluator`:
+`Interpreter`, `InterpreterV2`, `Compiler`), and answers a mode its Rhino does not have with
+`unsupported`, reason `evaluator`. With three modes `compare_run` says which stands alone at
+the finding's level: reasons lead with `interpreted-v2 alone: ` or `all differ: `, signatures
+of their own; when the interpreter or the compiler stands alone the reasons and so the
+signature are what two modes give, and a last reason names it (`compiled alone (interpreted
+and interpreted-v2 agree)`). Modes that crash with the same exception agree, and a mode that
+is `unsupported(continuations)` is not a party to another mode's fault.
+
+The source shrinker (`oxpecker/shrink.py`, `oxpecker shrink FILE`, and the loop's second pass)
+deletes top-level statements, single lines, and single arguments of a probe, and repeats while
+one of the passes took something off: a probe names every variable it prints, so their
+declarations can go only after the arguments have.
 
 Known signatures and related regressions (`oxpecker/related.py`): at start the loop runs every
 `tests/regressions/*.js` and takes their signatures (plus `tests/known_signatures.txt`) as

@@ -12,9 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import HARNESS_BIN
+from .. import HARNESS_BIN, targets
 
-DEFAULT_MODES = ("interpreted", "compiled")
+DEFAULT_MODES = targets.MODES            # the modes every Rhino has; a client's own are its target's (targets.modes)
 
 
 @dataclass
@@ -22,6 +22,7 @@ class Outcome:
     mode: str
     status: str
     compiledActually: bool | None = None
+    evaluator: str | None = None                            # the evaluation method the script came from: Interpreter, InterpreterV2, Compiler
     classCompiler: bool | None = None                       # compiled through ClassCompiler and class files (OXPECKER_CLASS_COMPILER)
     value: str | None = None
     valueJavaTypes: str | None = None
@@ -79,8 +80,8 @@ class ModeClients:
     once at the end of a run, first merges the stores into the first JVM and saves that to the
     checkpoint path, so PATH ends as the union a single-JVM run reads."""
 
-    def __init__(self, modes: tuple[str, ...] = DEFAULT_MODES, **kwargs: Any):
-        self.modes = tuple(modes)
+    def __init__(self, modes: tuple[str, ...] | None = None, **kwargs: Any):
+        self.modes = tuple(modes) if modes else targets.modes(kwargs.get("target"))
         self.clients = {m: HarnessClient(**kwargs) for m in self.modes}
         self.target = self.clients[self.modes[0]].target
         self.quiet = self.clients[self.modes[0]].quiet
@@ -150,8 +151,9 @@ class ModeClients:
             first.coverage_save(self._checkpoint)
         return first.coverage_report()
 
-    def run(self, source: str, *, modes: tuple[str, ...] = DEFAULT_MODES, id: str | None = None, **kwargs: Any) -> RunResult:
+    def run(self, source: str, *, modes: tuple[str, ...] | None = None, id: str | None = None, **kwargs: Any) -> RunResult:
         case_id = id or uuid.uuid4().hex[:12]
+        modes = modes or self.modes
         missing = [m for m in modes if m not in self.clients]
         if missing:
             raise HarnessError(f"no JVM for modes {missing}: this client runs {list(self.modes)}")
@@ -170,9 +172,10 @@ class HarnessClient:
 
     def __init__(self, harness_bin: os.PathLike[str] | str = HARNESS_BIN, *, recycle_every: int = 5000,
                  hard_timeout_s: float = 60.0, quiet: bool = False, coverage: bool = False,
-                 target: str | None = None):
+                 target: str | None = None, modes: tuple[str, ...] | None = None):
         self.harness_bin = str(harness_bin)
         self.target = target                  # a Rhino target (rhino-targets.toml); None: OXPECKER_RHINO or the default
+        self.modes = tuple(modes) if modes else targets.modes(target)   # what `run` runs unless told
         self.coverage = coverage
         self.recycle_every = recycle_every
         self.hard_timeout_s = hard_timeout_s
@@ -290,15 +293,17 @@ class HarnessClient:
         if self.proc is not None:
             self.proc.kill()
 
-    def run(self, source: str, *, modes: tuple[str, ...] = DEFAULT_MODES, language_version: int = 200,
+    def run(self, source: str, *, modes: tuple[str, ...] | None = None, language_version: int = 200,
             strict: bool = False, instruction_budget: int = 5_000_000, wall_ms: int = 5000, seed: int = 1,
             id: str | None = None, source_name: str = "case.js", continuations: bool | None = None,
             coverage_bucket: str | None = None, coverage_new_ids: bool = False,
             coverage_require: dict[str, list[int]] | None = None, coverage_hits: bool = False) -> RunResult:
-        """Runs one case in every mode. If the JVM dies or asks to be restarted, the missing modes
+        """Runs one case in every mode (the client's, which are its target's, unless `modes` says).
+        If the JVM dies or asks to be restarted, the missing modes
         are reported as crash/timeout and the JVM is restarted. `coverage_hits` asks for every probe
         the run hit (Outcome.hitProbes), for corpus minimisation."""
         case_id = id or uuid.uuid4().hex[:12]
+        modes = modes or self.modes
         req = {"id": case_id, "source": source, "modes": list(modes), "languageVersion": language_version,
                "strict": strict, "instructionBudget": instruction_budget, "wallMs": wall_ms, "seed": seed,
                "sourceName": source_name,

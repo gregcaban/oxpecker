@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from oxpecker import HARNESS_BIN
+from oxpecker import HARNESS_BIN, targets
 from oxpecker.harness.client import HarnessClient, ModeClients
 from oxpecker.harness.compare import compare_run
 
@@ -37,7 +37,7 @@ def test_each_mode_in_its_own_jvm_gives_the_outcomes_of_one_jvm(both):
     sources = PROGRAMS + [p.read_text(encoding="utf-8") for p in sorted(REGRESSIONS.glob("*.js"))[:12]]
     for src in sources:
         a, b = one.run(src, wall_ms=2000), two.run(src, wall_ms=2000)
-        assert list(b.results) == ["interpreted", "compiled"] == list(a.results)
+        assert list(b.results) == list(targets.modes()) == list(a.results)
         assert {m: plain(o) for m, o in a.results.items()} == {m: plain(o) for m, o in b.results.items()}, src[:80]
         assert compare_run(a).signature() == compare_run(b).signature()
     only = two.run("2 * 3;", modes=("compiled",))

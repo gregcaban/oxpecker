@@ -57,7 +57,8 @@ public final class Harness {
         }
         m.put("java", System.getProperty("java.version"));
         m.put("harness", "0.1.0");
-        m.put("modes", List.of(Mode.INTERPRETED.wire, Mode.COMPILED.wire, Mode.DEBUGGER.wire));
+        // the modes this Rhino can run: interpreted-v2 only where it has the second interpreter
+        m.put("modes", java.util.Arrays.stream(Mode.values()).filter(Mode::available).map(mode -> mode.wire).toList());
         m.put("coverage", new Coverage().enabled());
         m.put("canon", Host.CANON_MODE.name().toLowerCase());
         return m;
@@ -170,7 +171,7 @@ public final class Harness {
             return;
         }
         for (Outcome o : results.values()) {
-            System.out.println("== " + o.mode + " (" + o.ms + " ms, compiledActually=" + o.compiledActually + ")");
+            System.out.println("== " + o.mode + " (" + o.ms + " ms, compiledActually=" + o.compiledActually + ", evaluator=" + o.evaluator + ")");
             System.out.println("status: " + o.status + (o.reason != null ? " [" + o.reason + "]" : ""));
             if (o.value != null) System.out.println("value: " + o.value + "   javaTypes=" + o.valueJavaTypes);
             if (o.thrown != null) {

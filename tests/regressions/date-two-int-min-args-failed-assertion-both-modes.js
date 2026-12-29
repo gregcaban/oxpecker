@@ -1,3 +1,4 @@
+// oxpecker-expect[master-next]: equal
 // Rhino 1.9.2: `new Date(year, month)` with both arguments -2147483648 crashes both modes with
 // java.lang.IllegalStateException "FAILED ASSERTION" (a Kit.codeBug), which the script cannot
 // catch. Either argument alone with an ordinary value for the other (`new Date(-2147483648, 0)`,
