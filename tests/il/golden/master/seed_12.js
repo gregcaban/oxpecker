@@ -1,14 +1,8 @@
 // [builtin_object_instance]
-const o1 = new Object();
-// [integer]
-let n2 = 0o400000000000000000;
+var o1 = new Object();
 // [builtin_function]
-var f3 = parseFloat;
-// [float]
-var n4 = 2.2250738585072014e-308;
-// [boolean]
-var b6 = false;
-__probe("step", b6, n4, f3, n2, o1);
+let f3 = parseFloat;
+__probe("step", f3, o1);
 // [super_property_assignment]
 var o8 = {
     __proto__: o1,
@@ -17,46 +11,33 @@ var o8 = {
     },
 };
 let s9 = "m";
-var v10 = o8[s9]();
-__probe("step", s9, o8, b6, n4, f3, n2);
-// [prototype_overwrite]
-var o12 = new Object();
-o8.__proto__ = o12;
-__probe("step", o12, v10, s9, o8, b6, n4);
-// [typed_array]
-let f14 = Uint32Array;
-new f14(52);
-__probe("step", f14, o12, v10, s9, o8, b6);
-// [for_of_loop]
-for (var i17 of v10) {
-}
-__probe("step", f14, o12, v10, s9, o8, b6);
-// [prototype_overwrite]
-let o20 = Object.setPrototypeOf(o12, o8);
-__probe("step", o20, f14, o12, v10, s9, o8);
-// [computed_super_property]
-var o23 = {
-    __proto__: o1,
-    m() {
-        let v22 = super[o1];
-    },
-};
-var s24 = "m";
-const v25 = o23[s24]();
-__probe("step", v25, s24, o23, o20, f14, o12);
-function f26(p27, p28) {
-    p28 ^= s9;
-    n2 % Object;
+let v10 = o8[s9]();
+__probe("step", v10, s9, o8, f3, o1);
+// [integer]
+var n11 = 0x20000000000000;
+__probe("step", n11, v10, s9, o8, f3, o1);
+// [number_computation]
+const o12 = Math;
+var n16 = 127 / 127;
+var n17 = +127;
+let n18 = o12.imul(1e-15, 127);
+var n19 = n16 % Object;
+__probe("step", n18, n17, n16, o12, n11, v10);
+// [reassignment]
+let v20 = v10;
+v20 = n17;
+__probe("step", v20, n19, n18, n17, n16, o12);
+// [array]
+var arr21 = [0o400000000000000000, 0o400000000000000000, v10, n16, false];
+function f22(p23, p24, [p25 = f3, p26] = arr21) {
+    const arr27 = [...arr21, n11];
+    var arr28 = arr27;
     var n31 = 0;
-    return 0x27d;
+    return n19;
 }
-for (let i32 = 0; i32 < 100; i32++) {
-    var n35 = i32 % 2;
-    let n36 = 0;
-    if (n35 == n36) {
-        [1000.0, 1000.0];
-        const n41 = 0o71164;
+for (let i32 = 0; i32 < 10; i32++) {
+    if (i32 == 3) {
     }
-    f26(Object, s9);
+    const n37 = f22(arr21, s9, arr21);
 }
-__probe("end", f26, v25, s24, o23, o20, f14);
+__probe("end", f22, arr21, v20, n19, n18, n17);

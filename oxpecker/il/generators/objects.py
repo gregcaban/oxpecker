@@ -16,7 +16,7 @@ from hypothesis import strategies as st
 from ..builder import Builder, ObjectLiteralFrame
 from ..environment import INDEX_KEYS, INTERESTING_KEYS, ORDINARY_KEYS, Builtins, Keys, Methods, props_of
 from ..ops import BinaryOperator, Context, DeclarationKind, Parameters, PropertyFlag, PropertyType
-from ..ops import ArrayElement, ArrayPattern, Binding, ObjectPattern, ObjectProperty
+from ..ops import ArrayElement, ArrayPattern, Binding, ComputedTarget, ElementTarget, ObjectPattern, ObjectProperty, PropertyTarget
 from ..program import Var
 from ..strategies import assignable, binding_pattern, generator, known, maybe, nested, pick, statements, syntax_ok, variable
 from ..types import ANY, ARRAY, FUNCTION, NULLISH, NUMBER, OBJECT, Key, Type
@@ -44,12 +44,20 @@ def a_key(draw, b: Builder, obj: Var):
 
 
 # ------------------------------------------------------------------ object literals and members
-@generator("object_literal", family="objects", weight=10, block=True, produces=OBJECT, source="CodeGenerators.swift:861")
+@generator("object_literal", family="objects", weight=25, block=True, produces=OBJECT, source="CodeGenerators.swift:861")
 @st.composite
 def object_literal(draw, b: Builder) -> Var:
-    """An object literal whose members come from the member pool."""
+    """An object literal whose members come from the member pool, and half the time one more
+    that has a body: a method, a getter, a setter or a computed member. Those are block
+    generators, which the pool does not offer once the nesting budget is spent, and most literals
+    are drawn there: 600 programs held four setters and no computed method."""
     with b.object_literal() as o:
         draw(statements(b, 0, 5))
+        if b.visible() and draw(maybe(0.5)):
+            bodied = [literal_method, literal_getter, literal_setter]
+            if syntax_ok("computed-key"):
+                bodied += [literal_computed_member] * 3
+            draw(pick(draw, bodied)(b))
     return o.result
 
 
@@ -107,6 +115,35 @@ def literal_setter(draw, b: Builder) -> None:
         draw(nested(b))
 
 
+@generator("literal_computed_member", family="members", weight=6, context=Context.OBJECT_LITERAL, block=True,
+           syntax="computed-key", source="CodeGenerators.swift:897")
+@st.composite
+def literal_computed_member(draw, b: Builder) -> None:
+    """A member whose key is computed: `[k]: value`, `[k](params) {...}` (sometimes a generator
+    method), `get [k]() {...}` or `set [k](v) {...}`. The key is any visible value, so a number, a
+    Symbol or an object as a key are drawn, and a key the literal already has."""
+    frame = b.current_literal
+    if not b.visible():
+        return
+    key = pick(draw, b.visible())
+    kind = draw(st.integers(0, 5))
+    if kind <= 1:
+        frame.add_computed(key, draw(variable(b)))
+    elif kind <= 3:
+        generator_method = draw(maybe(0.3)) and "generators" in b.options.toggles
+        with frame.computed_method(key, Parameters(draw(st.integers(0, 2))), generator=generator_method) as (this, args):
+            draw(nested(b))
+            if b.visible() and draw(maybe(0.8)):
+                b.do_return(pick(draw, b.visible()))
+    elif kind == 4 and syntax_ok("getter-computed"):
+        with frame.computed_getter(key) as this:
+            draw(nested(b))
+            b.do_return(pick(draw, b.visible()))
+    elif syntax_ok("getter-computed"):
+        with frame.computed_setter(key) as (this, v):
+            draw(nested(b))
+
+
 @generator("literal_prototype", family="members", weight=5, context=Context.OBJECT_LITERAL, required=(OBJECT,),
            source="CodeGenerators.swift:917")
 def literal_prototype(b: Builder, proto: Var) -> None:
@@ -149,21 +186,37 @@ def property_removal(draw, b: Builder, obj: Var) -> Var:
 @generator("property_configuration", family="properties", weight=10, inputs=(OBJECT,), source="CodeGenerators.swift:2007")
 @st.composite
 def property_configuration(draw, b: Builder, obj: Var) -> None:
-    """`Object.defineProperty(obj, key, {...})` as a value, a getter, a setter or both."""
-    key = draw(a_key(b, obj))
+    """`Object.defineProperty(obj, key, {...})` as a value, a getter, a setter or both; the key a
+    name seven times in ten, an index two, and a computed one (any visible value) once."""
+    where = draw(st.integers(0, 9))
+    if where <= 6 or not b.visible():
+        key = draw(a_key(b, obj))
+
+        def configure(flags, kind, *values) -> None:
+            b.configure_property(obj, key, flags, kind, *values)
+    elif where <= 8:
+        index = draw(INDEX_POOL)
+
+        def configure(flags, kind, *values) -> None:
+            b.configure_element(obj, index, flags, kind, *values)
+    else:
+        computed = pick(draw, b.visible())
+
+        def configure(flags, kind, *values) -> None:
+            b.configure_computed(obj, computed, flags, kind, *values)
     flags = draw(st.sampled_from(PROPERTY_FLAG_SETS))
     kind = draw(st.sampled_from(PropertyType))
     if kind is PropertyType.VALUE:
-        b.configure_property(obj, key, flags, kind, draw(variable(b)))
+        configure(flags, kind, draw(variable(b)))
         return
     fns = b.pool(FUNCTION).exact
     if not fns:
         return
     flags &= ~PropertyFlag.WRITABLE
     if kind is PropertyType.GETTER_SETTER:
-        b.configure_property(obj, key, flags, kind, pick(draw, fns), pick(draw, fns))
+        configure(flags, kind, pick(draw, fns), pick(draw, fns))
     else:
-        b.configure_property(obj, key, flags, kind, pick(draw, fns))
+        configure(flags, kind, pick(draw, fns))
 
 
 PROPERTY_FLAG_SETS = tuple(PropertyFlag(n) for n in range(8))
@@ -299,10 +352,57 @@ def destruct_object(draw, b: Builder, obj: Var) -> tuple[Var, ...]:
 @generator("destruct_array_reassign", family="objects", weight=5, inputs=(ARRAY,), toggle="destructuring", source="CodeGenerators.swift:2513")
 @st.composite
 def destruct_array_reassign(draw, b: Builder, arr: Var) -> None:
-    """`[a, b] = arr` into existing assignable variables."""
-    targets = draw(st.lists(assignable(b), min_size=1, max_size=3))
-    pattern = ArrayPattern(tuple(ArrayElement(Binding()) for _ in targets))
-    b.destruct_and_reassign(arr, pattern, targets)
+    """`[a, o.k, o[0], o[key], [b, c] = d] = arr`: into existing assignable variables, members of
+    objects, and a nested pattern with a default of its kind."""
+    arr = draw(known(b, ARRAY, arr))
+    targets: list[Var] = []
+    extra: list[Var] = []
+    elements = tuple(ArrayElement(*draw(assignment_target(b, targets, extra))) for _ in range(draw(st.integers(1, 3))))
+    b.destruct_and_reassign(arr, ArrayPattern(elements), targets, extra)
+
+
+@st.composite
+def assignment_target(draw, b: Builder, targets: list[Var], extra: list[Var], *, nest: bool = True):
+    """(target, whether it has a default) for one place of a destructuring assignment, its inputs
+    appended in the order the operation takes them: `targets` gets the variables assigned to,
+    `extra` the objects (and key) of a member target, or a nested pattern's default."""
+    kind = draw(st.integers(0, 9))
+    if kind <= 3 or not syntax_ok("pattern-member-target"):
+        targets.append(draw(assignable(b)))
+        return Binding(), False
+    if kind <= 5 and nest and syntax_ok("pattern-default"):
+        # a nested pattern takes apart a member that is mostly undefined: always with a default of its kind
+        inner_array = draw(st.booleans())
+        inner_targets = [draw(assignable(b)) for _ in range(draw(st.integers(1, 2)))]
+        targets.extend(inner_targets)
+        extra.append(draw(known(b, ARRAY if inner_array else OBJECT)))
+        if inner_array:
+            return ArrayPattern(tuple(ArrayElement(Binding()) for _ in inner_targets)), True
+        keys = draw(st.lists(st.sampled_from(INTERESTING_KEYS), min_size=len(inner_targets), max_size=len(inner_targets), unique=True))
+        return ObjectPattern(tuple(ObjectProperty(k, Binding()) for k in keys)), True
+    obj = draw(known(b, OBJECT))
+    extra.append(obj)
+    if kind <= 7:
+        return PropertyTarget(draw(a_key(b, obj))), False
+    if kind == 8 or not b.visible():
+        return ElementTarget(draw(st.integers(0, 10))), False
+    extra.append(pick(draw, b.visible()))
+    return ComputedTarget(), False
+
+
+@generator("destruct_object_reassign", family="objects", weight=5, inputs=(OBJECT,), toggle="destructuring", syntax="pattern-object-assign",
+           source="CodeGenerators.swift:2556")
+@st.composite
+def destruct_object_reassign(draw, b: Builder, obj: Var) -> None:
+    """`({a: x, b: o.k, c: [y] = d} = obj)`: an object pattern assigned to existing variables and
+    members, the keys mostly ones the object has."""
+    obj = draw(known(b, OBJECT, obj))
+    targets: list[Var] = []
+    extra: list[Var] = []
+    properties = []
+    for key in draw(st.lists(a_key(b, obj), min_size=1, max_size=3, unique=True)):
+        properties.append(ObjectProperty(key, *draw(assignment_target(b, targets, extra))))
+    b.destruct_and_reassign(obj, ObjectPattern(tuple(properties)), targets, extra)
 
 
 # ------------------------------------------------------------------ proxies, hierarchies

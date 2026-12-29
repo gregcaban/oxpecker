@@ -1,28 +1,28 @@
 // [null]
 var v0 = null;
-// [bigint]
-var big1 = 375n;
-__probe("step", big1, v0);
-// [binary]
-var v6 = v0 || v0;
-__probe("step", v6, big1, v0);
+// [string]
+const s4 = "😀";
+__probe("step", s4, v0);
 // [number_computation]
-const n8 = 256;
-let v9 = n8 + Math;
-+Math;
-const n11 = Math.max(Math, n8);
-__probe("step", n11, v9, n8, v6, big1, v0);
-// [integer]
+v0 || v0;
+const o7 = Math;
+var n8 = 256;
+const v9 = n8 + o7;
+var n10 = +o7;
+var n11 = o7.max(o7, n8);
+__probe("step", v9, n8, o7, s4, v0);
+// [typed_array_from]
 n11 - true;
-const n13 = 2;
-__probe("step", n13, n11, v9, n8, v6, big1);
-// [regexp_tree]
-Math[6];
-let o15 = /a/u;
-// [string_split]
-var s16 = " a";
-const arr18 = s16.split(o15);
-__probe("step", arr18, s16, o15, n13, n11, v9);
-// [element_assignment]
-Math[-2] = true;
-__probe("step", arr18, s16, o15, n13, n11, v9);
+o7[6];
+const n16 = 16;
+const o17 = new ArrayBuffer(n16);
+const o18 = o17;
+let n19 = 0;
+var n20 = 1;
+var o22 = new Int32Array(o18, n19, n20);
+const o23 = o22;
+const v25 = o23.byteLength;
+var v26 = o23.buffer;
+const v27 = v26;
+__probe("step", v27, v26, v25, o23, o22, n20);
+o7 % n10;

@@ -1,50 +1,52 @@
 // [boolean]
 var b1 = false;
-var b3 = false;
-var arr5 = [10, 8, 2];
-__probe("step", b3, b1);
-// [int_array]
-var arr6 = [9, 1, 3221225472, 8, 10, 10, 65536, -8, -4, 2];
-__probe("step", arr6, arr5, b3, b1);
-// [integer]
-let n7 = 0x3e8;
-__probe("step", n7, arr6, arr5, b3, b1);
+// [float]
+let n2 = 5e-324;
+// [boolean]
+let b3 = false;
+// [negative_number]
+var n6 = -3221225472;
+__probe("step", n6, b3, n2, b1);
+// [builtin_object_instance]
+var f7 = Date;
+var o8 = new f7();
+// [property_assignment]
+o8.e = b1;
+__probe("step", o8, f7, n6, b3, n2, b1);
+// [super_property_update]
+var o10 = {
+    __proto__: o8,
+    m() {
+        super.name &= n2;
+    },
+};
+var v12 = o10["m"]();
+__probe("step", o10, o8, f7, n6, b3, n2);
+// [computed_property_retrieval]
+const v13 = o8[o8];
+__probe("step", v13, v12, o10, o8, f7, n6);
+// [float_array]
+let arr14 = [4503599627370496.0, 2.0];
+__probe("step", arr14, v13, v12, o10, o8, f7);
 // [array]
-const arr8 = [];
-__probe("step", arr8, n7, arr6, arr5, b3, b1);
+let arr16 = [];
+__probe("step", arr16, arr14, v13, v12, o10, o8);
 // [number_computation]
-let n11 = 3221225471;
-let n13 = Math.max(undefined, undefined);
-let n14 = Math.imul(9007199254740992, n7);
-__probe("step", n14, n13, n11, arr8, n7, arr6);
-// [type_test]
-var s15 = typeof n7;
-let s16 = "symbol";
-s15 === s16;
-__probe("step", s16, s15, n14, n13, n11, arr8);
-// [typed_array]
-var o20 = new Uint8ClampedArray(23);
-__probe("step", o20, s16, s15, n14, n13, n11);
-// [reassignment]
-let arr21 = arr8;
-arr21 = arr8;
-__probe("step", arr21, o20, s16, s15, n14, n13);
-function f22(p23, p24, p25, p26) {
-    var n28 = 0;
-    return undefined;
+var n19 = 3221225471;
+let n20 = 0.0;
+Math.max(n6, n6);
+Math.imul(9007199254740992, v13);
+__probe("step", n20, n19, arr16, arr14, v13, v12);
+function f23(p24, p25 = arr16) {
+    const n26 = 0o1041;
+    var n27 = 0;
+    var n28 = n27;
+    return v12;
 }
-for (let i29 = 0; i29 < 10; i29++) {
-    var n32 = i29 % 2;
-    let n33 = 0;
-    if (n32 == n33) {
-        var o37 = {
-            __proto__: arr5,
-            m() {
-                super.done >>>= n32;
-            },
-        };
-        o37["m"]();
+for (let i29 = 0; i29 < 100; i29++) {
+    const b32 = i29 == 99;
+    if (b32) {
     }
-    f22(s15, o20, n7, f22);
+    const v34 = f23(arr16, arr14);
 }
-__probe("end", f22, arr21, o20, s16, s15, n14);
+__probe("end", f23, n20, n19, arr16, arr14, v13);

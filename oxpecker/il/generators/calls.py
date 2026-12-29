@@ -105,7 +105,7 @@ def generator_function(draw, b: Builder) -> Var:
     with b.generator_function(params, named=draw(maybe(0.5)), strict=strict, types=types, defaults=defaults) as (f, args):
         draw(nested(b))
         if draw(st.booleans()):
-            b.yield_(None if draw(maybe(0.2)) else draw(variable(b)))      # one in five a bare `yield`
+            b.yield_(None if draw(maybe(0.35)) else draw(variable(b)))     # one in three a bare `yield`
         else:
             b.yield_each(b.create_array(draw(st.lists(variable(b), min_size=1, max_size=5))))
         if b.visible():

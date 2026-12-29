@@ -1392,6 +1392,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1399,6 +1400,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1406,6 +1408,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1413,6 +1416,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1420,6 +1424,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1427,6 +1432,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1434,6 +1440,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1441,6 +1448,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1448,6 +1456,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1455,6 +1464,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1462,6 +1472,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1469,6 +1480,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1476,6 +1488,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1483,6 +1496,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1490,6 +1504,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1497,6 +1512,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1504,6 +1520,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1511,6 +1528,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1518,6 +1536,15 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
+  "for-each-const": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1525,6 +1552,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1532,6 +1560,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1539,6 +1568,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1546,6 +1576,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1553,6 +1584,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1560,6 +1592,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1567,6 +1600,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1574,6 +1608,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1581,6 +1616,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1588,6 +1624,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1595,6 +1632,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1602,6 +1640,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1609,6 +1648,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1616,20 +1656,23 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
   "logical-assign": {
    "compiled": "ok",
-   "detail": "",
+   "detail": "JAVA-TYPES: interpreted-v2 alone: java types differ [java types: interpreted-v2 alone: value Integer vs Double]",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
-   "verdict": "equal"
+   "verdict": "java-types"
   },
   "new-target": {
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1637,6 +1680,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1644,6 +1688,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1651,6 +1696,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1658,6 +1704,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1665,6 +1712,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1672,6 +1720,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1679,6 +1728,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1686,6 +1736,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1693,6 +1744,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1700,6 +1752,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1707,6 +1760,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1714,20 +1768,23 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
   "pattern-member-target": {
    "compiled": "ok",
-   "detail": "JAVA-TYPES: java types differ [java types: value Integer,Double vs Integer,Integer]",
+   "detail": "JAVA-TYPES: all differ: java types differ [java types: all differ: value Integer,Double vs Integer,Integer; all differ: value Integer,Double vs Double,Double]",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "java-types"
   },
   "pattern-object-assign": {
    "compiled": "ok",
-   "detail": "JAVA-TYPES: java types differ [java types: value Integer,Double vs Integer,Integer]",
+   "detail": "JAVA-TYPES: all differ: java types differ [java types: all differ: value Integer,Double vs Integer,Integer; all differ: value Integer,Double vs Double,Double]",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "java-types"
   },
@@ -1735,6 +1792,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1742,6 +1800,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1749,6 +1808,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1756,6 +1816,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1763,6 +1824,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1770,6 +1832,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1777,6 +1840,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1784,6 +1848,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1791,6 +1856,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1798,13 +1864,15 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
   "spread-call": {
    "compiled": "crash",
-   "detail": "HARD: interpreted crashed: java.lang.RuntimeException: 190; compiled crashed: java.lang.RuntimeException: Unexpected node type 190",
+   "detail": "HARD: all differ: interpreted crashed: java.lang.RuntimeException: 190; all differ: compiled crashed: java.lang.RuntimeException: Unexpected node type 190; all differ: interpreted-v2 crashed: org.mozilla.javascript.interpreterv2.UnknownInstructionException: Unknown instruction: Unknown op: DOTDOTDOT, Node type: DOTDOTDOT",
    "interpreted": "crash",
+   "interpreted-v2": "crash",
    "supported": false,
    "verdict": "hard"
   },
@@ -1812,6 +1880,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1819,6 +1888,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1826,6 +1896,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1833,6 +1904,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1840,6 +1912,7 @@
    "compiled": "syntax",
    "detail": "",
    "interpreted": "syntax",
+   "interpreted-v2": "syntax",
    "supported": false,
    "verdict": "equal"
   },
@@ -1847,6 +1920,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1854,6 +1928,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   },
@@ -1861,6 +1936,7 @@
    "compiled": "ok",
    "detail": "",
    "interpreted": "ok",
+   "interpreted-v2": "ok",
    "supported": true,
    "verdict": "equal"
   }
