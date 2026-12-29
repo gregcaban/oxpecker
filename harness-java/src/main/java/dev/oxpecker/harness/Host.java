@@ -56,12 +56,12 @@ final class Host {
 
     /**
      * Installs the host functions into {@code scope}. Compiles canon.js and prelude.js in
-     * interpreter mode whatever {@code cx}'s mode is, then restores the mode.
+     * interpreter mode (the original interpreter) whatever the case's mode is, then selects
+     * {@code evaluator}, the mode's own evaluation method, again.
      */
-    void install(Context cx, Object scope, long seed) {
+    void install(Context cx, Object scope, long seed, String evaluator) {
         this.scope = scope;
-        boolean wasInterpreted = cx.isInterpretedMode();
-        RhinoCompat.setInterpreted(cx, true);
+        RhinoCompat.select(cx, RhinoCompat.INTERPRETER);
         try {
             ScriptableObject global = Scopes.globalThis(scope);
 
@@ -140,7 +140,7 @@ final class Host {
             Callable prelude = (Callable) Scopes.exec(preludeScript, cx, scope, global);
             Scopes.call(prelude, cx, scope, global, new Object[] {(double) seed});
         } finally {
-            RhinoCompat.setInterpreted(cx, wasInterpreted);
+            RhinoCompat.select(cx, evaluator);
         }
     }
 

@@ -1,3 +1,4 @@
+// oxpecker-expect[master-next]: java-types
 // oxpecker-expect[1.9.2]: equal
 // Rhino master 4c3d79b, interpreted mode: an object pattern with a rest element and a computed
 // key whose value is a Symbol throws

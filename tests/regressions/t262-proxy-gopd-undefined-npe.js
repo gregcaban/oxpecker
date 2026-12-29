@@ -1,3 +1,4 @@
+// oxpecker-expect[master-next]: equal
 // Rhino b95f75d: when a Proxy's "getOwnPropertyDescriptor" trap explicitly returns `undefined`
 // and the target does not have the property either, NativeProxy.getOwnPropertyDescriptor calls
 // `target.getOwnPropertyDescriptor(cx, name)`, which returns plain Java `null` (not

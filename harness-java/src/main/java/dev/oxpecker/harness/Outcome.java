@@ -12,12 +12,20 @@ public final class Outcome {
     public static final String RESOURCE = "resource";
     public static final String FALLBACK = "fallback";
     public static final String CRASH = "crash";
-    /** A Rhino feature this mode does not implement (currently: continuations). */
+    /**
+     * A Rhino feature this mode does not implement (reason continuations), or a mode this Rhino
+     * does not have (reason evaluator: interpreted-v2 before upstream had it).
+     */
     public static final String UNSUPPORTED = "unsupported";
 
     public String mode;
     /** Whether the script actually ran through the bytecode compiler (see ModeRunner#wasCompiled). */
     public Boolean compiledActually;
+    /**
+     * The evaluation method the script really came from: Interpreter, InterpreterV2 or Compiler
+     * (RhinoCompat#evaluatorOf); null when the script did not compile or Rhino cannot tell.
+     */
+    public String evaluator;
     /** True when the compiled mode went through ClassCompiler and class files (ClassFiles). */
     public Boolean classCompiler;
     public String status;

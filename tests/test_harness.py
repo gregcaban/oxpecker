@@ -55,6 +55,48 @@ def test_small_scripts_are_really_compiled(harness):
     assert r.results["interpreted"].compiledActually is False
 
 
+SECOND_INTERPRETER = {"master-next"}      # the targets whose Rhino has the second interpreter
+
+
+def test_each_mode_runs_a_script_with_its_own_way_of_running_one(target_harness, rhino_target: str):
+    """`interpreted` is the original interpreter, `compiled` the bytecode compiler and
+    `interpreted-v2` Rhino's second interpreter, each selected by name and reported by what the
+    compiled script holds, not by what was asked for. A Rhino without the second interpreter
+    answers `unsupported`, reason `evaluator`, and does not list the mode."""
+    client = target_harness(rhino_target)
+    has_v2 = rhino_target in SECOND_INTERPRETER
+    assert ("interpreted-v2" in client.info()["modes"]) == has_v2
+    assert {"interpreted", "compiled", "debugger"} <= set(client.info()["modes"])
+    src = "function f(a) { return a * 2; }\n__probe('p', f(20), [1, 2].map(f));\nf(21);"
+    r = client.run(src, modes=("interpreted", "compiled", "interpreted-v2"))
+    assert list(r.results) == ["interpreted", "compiled", "interpreted-v2"]
+    old, compiled, v2 = r.results["interpreted"], r.results["compiled"], r.results["interpreted-v2"]
+    assert (old.status, old.value, compiled.status, compiled.value) == ("ok", "42", "ok", "42")
+    assert compiled.compiledActually is True and old.compiledActually is False
+    if rhino_target != "1.9.2":                       # 1.x: told apart by the script's class, which says less
+        assert (old.evaluator, compiled.evaluator) == ("Interpreter", "Compiler")
+    if has_v2:
+        assert (v2.status, v2.value, v2.trace) == ("ok", "42", old.trace)
+        assert v2.evaluator == "InterpreterV2" and v2.compiledActually is False
+        # the prelude and the canonicaliser are compiled by the original interpreter in every mode,
+        # and the mode's own method is selected again after them
+        again = client.run(src, modes=("interpreted-v2", "interpreted"))
+        assert [o.evaluator for o in again.results.values()] == ["InterpreterV2", "Interpreter"]
+    else:
+        assert (v2.status, v2.reason, v2.evaluator) == ("unsupported", "evaluator", None)
+
+
+def test_the_second_interpreter_has_no_continuations(target_harness, rhino_target: str):
+    """A captured continuation is `unsupported` there, as in compiled code: the second
+    interpreter refuses it itself, which is a mode without the feature and not a crash."""
+    if rhino_target not in SECOND_INTERPRETER:
+        pytest.skip("no second interpreter on this target")
+    r = target_harness(rhino_target).run("var x = __pause(1);\n__probe('p', x);", modes=("interpreted", "interpreted-v2"))
+    assert r.results["interpreted"].status == "ok" and r.results["interpreted"].continuations
+    v2 = r.results["interpreted-v2"]
+    assert (v2.status, v2.reason) == ("unsupported", "continuations"), (v2.status, v2.reason, v2.engineException)
+
+
 def test_syntax_error_in_both(harness):
     r = harness.run("var = ;")
     assert all(o.status == "syntax" for o in r.results.values())
@@ -99,7 +141,13 @@ def test_budget_timeout_during_promise_jobs_in_both(harness):
 
 def test_stack_overflow_is_resource(harness):
     r = harness.run("function f() { return f() + 1; } f();")
-    assert all(o.status == "resource" for o in r.results.values())
+    assert all(o.status == "resource" for m, o in r.results.items() if m != "interpreted-v2")
+    # Rhino's second interpreter does not keep to Context.setMaximumInterpreterStackDepth (upstream
+    # d98cf9da4e: it recurses 25,000 deep with the limit at 20,000, where the original interpreter
+    # throws at 20,000), so there the recursion ends at the instruction limit.
+    v2 = r.results.get("interpreted-v2")
+    assert v2 is None or (v2.status, v2.reason) in (("resource", "stack"), ("timeout", "instructions"))
+    assert compare_run(r).kind == DISCARD
 
 
 def test_determinism_stubs(harness):
@@ -206,8 +254,9 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
     harness-java/tools/Jsc.java compiles a source with ClassCompiler and runs the generated main
     through Rhino's own hook, as `jsc` output is run. A script without a regexp literal runs; one
     with a regexp literal throws NullPointerException ("this.re" is null), on 1.9.2 and on master
-    4c3d79b: nothing calls the generated _reInit for class files. ClassFiles calls it itself. If
-    this test fails because the second script ran, Rhino fixed it: drop that call and this test."""
+    4c3d79b: nothing calls the generated _reInit for class files. ClassFiles calls it itself.
+    Fixed upstream by d98cf9da4e at the latest (target master-next, where the second script runs); when no target
+    is left that has the fault, drop that call and this test."""
     import subprocess
 
     jar = targets.jar(targets.current())
@@ -222,7 +271,10 @@ def test_a_regexp_literal_in_a_script_compiled_ahead_of_time_fails_in_rhino():
 
     assert "ran " in jsc("var x = 1 + 1; if (x !== 2) throw new Error('bad');")
     out = jsc("var r = /a+/; if (!r.test('caat')) throw new Error('no match');")
-    assert "NullPointerException" in out and "this.re" in out, out[:600]
+    if targets.current() == "master-next":
+        assert "ran " in out and "NullPointerException" not in out, out[:600]
+    else:
+        assert "NullPointerException" in out and "this.re" in out, out[:600]
 
 
 def test_top_level_this_under_continuations_is_rhinos():
