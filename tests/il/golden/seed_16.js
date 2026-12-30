@@ -1,50 +1,54 @@
-// [bigint]
-var big0 = 255n;
 // [builtin_object_instance]
-var f1 = WeakMap;
-var o2 = new f1();
+const o2 = new WeakMap();
 // [computed_super_property]
 var o6 = {
     __proto__: o2,
     m() {
-        super[f1];
+        const v5 = super[WeakMap];
     },
 };
-let v8 = o6["m"]();
-__probe("step", v8, o6, o2, f1, big0);
+const v8 = o6["m"]();
+__probe("step", v8, o6, o2);
 // [binary]
-var n9 = o6 | f1;
-__probe("step", n9, v8, o6, o2, f1, big0);
-var n10 = "m" / f1;
-__probe("step", n10, n9, v8, o6, o2, f1);
-// [integer]
-const n11 = 0x3fffffff;
-__probe("step", n11, n10, n9, v8, o6, o2);
-function f12(p13, p14, p15) {
-    o6.done--;
-    return p15;
+var n9 = o6 | WeakMap;
+__probe("step", n9, v8, o6, o2);
+const n10 = "m" / WeakMap;
+__probe("step", n10, n9, v8, o6, o2);
+// [arrow_function]
+var f11 = (p12, p13) => {
+    var n15 = 35;
+    var o16 = new Uint16Array(n15);
+    return n10;
+};
+__probe("step", f11, n10, n9, v8, o6, o2);
+// [this]
+const o17 = this;
+__probe("step", o17, f11, n10, n9, v8, o6);
+function f18(p19, p20 = f11) {
+    const n22 = 1.00000000000000008e-15;
+    const o24 = new Set();
+    return p20;
 }
-function f17(p18, p19, p20, ...p21) {
-    let arr23 = [4, -2, 5, 7, 10, 6, 2147483647, 4, 10, -9];
-    p21.valueOf = f12;
-    var f24 = function () {
-        return v8;
-    };
-    let f25 = ArrayBuffer;
-    var o27 = new f25(12);
-    var o28 = o27;
-    var o31 = new Float32Array(o28, 8);
-    var o32 = o31;
-    var n34 = o32.length;
-    return p21;
+function f25(p26, p27, p28, ...p29) {
+    p27 &&= f11;
+    p27 = f18;
+    f18 = p27;
+    p27 = f18;
+    var o30 = Math;
+    var n31 = 3221225472;
+    const n32 = 0.1;
+    !n31;
+    var v34 = o17[5];
+    var n35 = 42680;
+    var s38 = p26.repeat(0);
+    return s38;
 }
-for (let i35 = 0; i35 < 10; i35++) {
-    const s37 = f12(f12, i35, "m");
+for (let i39 = 0; i39 < 10; i39++) {
+    f18(n9, WeakMap);
 }
-for (let i38 = 0; i38 < 10; i38++) {
-    var arr40 = f17(n10, "m", v8, v8, v8);
+for (let i42 = 0; i42 < 10; i42++) {
+    var s44 = f25("m", f18, true, f18);
 }
-__probe("warm", f17, f12, n11, n10, n9, v8);
-let arr41 = f17(n10, "m", n9);
-var s42 = f12(f17, n9, "m");
-__probe("end", s42, arr41, f17, f12, n11, n10);
+__probe("warm", f25, f18, o17, f11, n10, n9);
+f25(v8, WeakMap, n9, f25, n10);
+f18(n10, f25);

@@ -184,6 +184,7 @@ FILE...` does by hand.
 | `--fault-cap N` | 3 | new findings shrunk per kind of crash or thrown error in a run; later ones are recorded as found. 0: no cap |
 | `--wall-ms MS` | 1500 | a mode's time limit (`run`, `diff` and `shrink` use 5000) |
 | `--language-version V` | 200 | Rhino's language version |
+| `--without-syntax KEY` | none | draw as if the target did not parse a form (a syntax key of the capability table, `oxpecker/environment/__init__.py`; repeatable; also on `gen`). For measuring what one form costs or finds on the same seeds |
 | `--against BASE` | off | the baseline, above |
 | `--judge` / `--no-judge` | on when installed | engine262, above |
 | `--ignore-known` | off | also shrink findings a regression already has. Known means: every `tests/regressions/*.js` run on the target when the loop starts, plus `tests/known_signatures.txt` |

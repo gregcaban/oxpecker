@@ -11,6 +11,7 @@ table; `tests/il/test_environment.py` checks the overlay against it."""
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -609,7 +610,24 @@ _RESULT_KEY_NAMES: tuple[str, ...] = ("index", "input", "groups", "lastIndex", "
 _TABLE = _load_table()
 Builtins, Keys, Methods, METHODS_BY_GROUP, PROPS_BY_GROUP = _build(_TABLE)
 PROBED_RHINO: str = str(_TABLE.get("rhino", ""))
-SYNTAX_SUPPORTED: frozenset[str] = frozenset(k for k, v in _TABLE.get("syntax", {}).items() if v.get("supported"))
+SYNTAX_KEYS: frozenset[str] = frozenset(_TABLE.get("syntax", {}))
+CATCH_PATTERN, CATCH_UNBOUND = "catch-destructure", "optional-catch"   # syntax keys named where a generator file may not spell a keyword
+WITHOUT_SYNTAX_ENV = "OXPECKER_WITHOUT_SYNTAX"       # comma-separated syntax keys to draw without (`--without-syntax`)
+
+
+def without_syntax() -> frozenset[str]:
+    """The syntax keys the process was asked to do without: the forms are drawn as if the target
+    did not parse them, which is how a form's share of completion, coverage or findings is
+    measured on the same seeds. An unknown key is an error, not a silent no-op."""
+    asked = frozenset(k.strip() for k in os.environ.get(WITHOUT_SYNTAX_ENV, "").split(",") if k.strip())
+    unknown = sorted(asked - SYNTAX_KEYS)
+    if unknown:
+        raise ValueError(f"{WITHOUT_SYNTAX_ENV}: no syntax key {', '.join(unknown)} in the capability table "
+                         f"(keys: {', '.join(sorted(SYNTAX_KEYS))})")
+    return asked
+
+
+SYNTAX_SUPPORTED: frozenset[str] = frozenset(k for k, v in _TABLE.get("syntax", {}).items() if v.get("supported")) - without_syntax()
 
 
 def _regexp_features():

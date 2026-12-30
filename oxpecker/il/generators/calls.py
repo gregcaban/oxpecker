@@ -121,7 +121,7 @@ def function_call(draw, b: Builder, f: Var) -> Var | None:
     knows is not callable without `new` (Set, Map, Promise, ...) is skipped."""
     if not b.type_of(f).MayBe(FUNCTION) or not_callable(b, f):
         return None
-    return b.call_function(f, draw(arguments_for(b, f)), optional=draw(maybe(0.05)))
+    return b.call_function(f, draw(arguments_for(b, f)), optional=draw(maybe(0.05)) and syntax_ok("optional-chaining"))
 
 
 def defining_op(b: Builder, v: Var):

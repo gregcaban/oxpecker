@@ -886,7 +886,10 @@ class Typer:
             for v in instr.inner_outputs:
                 b.set(v, LABEL)
         elif isinstance(op, O.BeginCatch):
-            b.set(instr.inner_output(), ANY)
+            inner = instr.inner_outputs
+            types = [ANY] * len(inner) if op.pattern is None else destruct_types(op.pattern, ANY, self.literal_props)
+            for v, ty in zip(inner, types):
+                b.set(v, ty)
         elif isinstance(op, O.BeginCodeString):
             out(STRING)
 
@@ -1138,6 +1141,7 @@ def verify(code: Sequence[Instruction], *, strict: bool = False,
     code = an.code
     literal_protos: list[int] = []
     switch_defaults: list[int] = []
+    named: dict = {}                                    # a named variable's identifier -> whether a let or const declared it
     for i, instr in enumerate(code):
         op = instr.op
         for k, v in enumerate(instr.inputs):
@@ -1179,6 +1183,14 @@ def verify(code: Sequence[Instruction], *, strict: bool = False,
             switch_defaults.pop()
         if isinstance(op, O.BeginWith) and an.strict_at[i]:
             raise InvalidProgram("strict", "with in strict code", i)
+        if isinstance(op, O.CreateNamedVariable):
+            if op.mode is O.NamedVariableMode.GLOBAL and an.strict_at[i]:
+                raise InvalidProgram("strict", "a bare assignment to an undeclared name in strict code", i)
+            lexical = op.mode in (O.NamedVariableMode.LET, O.NamedVariableMode.CONST)
+            was = named.get(op.identifier)
+            if was is not None and (lexical or was):
+                raise InvalidProgram("singular", f"{op.identifier.name} is declared with let or const and named again", i)
+            named[op.identifier] = lexical or bool(was)
         if getattr(op, "strict", False):                # a function that says "use strict" itself
             params = op.parameters
             if params.has_rest or params.default_indices or params.destructuring:

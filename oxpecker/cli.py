@@ -448,7 +448,17 @@ def cmd_probe(args: argparse.Namespace) -> int:
 
 # ----------------------------------------------------------------------------- main
 # ----------------------------------------------------------------------------- generating
+def _without_syntax(args: argparse.Namespace) -> None:
+    """`--without-syntax KEY`: into the environment before the generation layer loads its
+    capability table, where the generator processes of `fuzz --workers` find it too."""
+    import os
+
+    if getattr(args, "without_syntax", None):
+        os.environ["OXPECKER_WITHOUT_SYNTAX"] = ",".join(args.without_syntax)
+
+
 def _gen_options(args: argparse.Namespace):
+    _without_syntax(args)
     from .il.options import ALL_TOGGLES, GenOptions
 
     kw: dict[str, Any] = {"strict": args.strict}
@@ -625,6 +635,7 @@ def cmd_fuzz(args: argparse.Namespace) -> int:
     import os
 
     from . import crossver, findings, targets
+    _without_syntax(args)
     if args.against:
         # before the generation layer loads its capability table: it draws from what both Rhinos have
         os.environ[crossver.BASELINE_ENV] = args.against
@@ -737,6 +748,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--family", action="append", help="restrict the pools to a family (repeatable)")
     g.add_argument("--generator", action="append", help="restrict the pools to a generator (repeatable)")
     g.add_argument("--without", action="append", help="disable a toggle: let, generators, for-of, destructuring, spread, continuations, with, eval")
+    g.add_argument("--without-syntax", action="append", metavar="KEY",
+                   help="draw as if the target did not parse this form (a syntax key of the capability table, e.g. pattern-default; repeatable)")
     g.add_argument("--max-statements", type=int)
     g.add_argument("--max-depth", type=int)
     g.add_argument("--strict", action="store_true", help="generate strict-mode programs")
@@ -765,6 +778,8 @@ def main(argv: list[str] | None = None) -> int:
     fz.add_argument("--family", action="append")
     fz.add_argument("--generator", action="append")
     fz.add_argument("--without", action="append", help="disable a toggle")
+    fz.add_argument("--without-syntax", action="append", metavar="KEY",
+                    help="draw as if the target did not parse this form (a syntax key of the capability table; repeatable)")
     fz.add_argument("--max-statements", type=int)
     fz.add_argument("--max-depth", type=int)
     fz.add_argument("--strict", action="store_true")

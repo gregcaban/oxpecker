@@ -14,10 +14,11 @@ from hypothesis import strategies as st
 
 from ..builder import Builder
 from ..environment import INTERESTING_STRINGS, Builtins, Keys, Methods, attr_name
-from ..ops import INCREMENTS, Context, Parameters, ProbeLabel, UnaryOperator
+from ..ops import INCREMENTS, Context, CreateNamedVariable, NamedVariableMode, Parameters, ProbeLabel, UnaryOperator
 from ..program import Var
-from ..strategies import generator, maybe, nested, operand, pick, variable
-from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING, SYMBOL
+from ..strategies import generator, known, maybe, nested, operand, pick, variable
+from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING, SYMBOL, Key
+from .calls import not_callable
 from .objects import INDEX_POOL, KEY_POOL, _scaffold, a_key
 
 INCREMENT_OPS = tuple(sorted(INCREMENTS, key=lambda op: op.name))
@@ -168,6 +169,66 @@ def arguments_mutation(draw, b: Builder) -> Var:
         b.declare(b.call_method(b.builtin(Builtins.REFLECT), Methods.REFLECT_DEFINE_PROPERTY,
                                 [args, b.load_string(str(index)), lit.result]))
     return b.declare(b.get_element(args, index))
+
+
+# ------------------------------------------------------------------------------- names found dynamically
+# What a named variable may be called: plain names, which are also keys the object generators
+# use, so an object met in a `with` often has one of them. No name of the global object's own.
+DYNAMIC_NAMES = tuple(Key(n) for n in ("a", "b", "c", "x", "y", "foo"))
+NAMED_MODES = (NamedVariableMode.GLOBAL, NamedVariableMode.VAR, NamedVariableMode.VAR, NamedVariableMode.LET, NamedVariableMode.CONST)
+
+
+@st.composite
+def a_callable(draw, b: Builder) -> Var:
+    """A function that can be called without `new`: a known one, or where that is a builtin
+    constructor that cannot (Map, Set), a new function that says what its receiver is."""
+    f = draw(known(b, FUNCTION))
+    if not not_callable(b, f):
+        return f
+    with b.plain_function(Parameters(0)) as (made, _):
+        b.do_return(b.typeof(b.this()))
+    return made
+
+
+@generator("dynamic_name_call", family="calls", weight=5, block=True, sloppy_only=True, toggle="with")
+@st.composite
+def dynamic_name_call(draw, b: Builder) -> Var:
+    """A variable with a chosen name (`var a = f;`, a bare `a = f;`, `let` or `const` where the
+    program has not used the name), then the name used where only the run can say what it
+    means: inside `with (o)` where `o` has a member of that name (called, so the member is the
+    callee and `o` the receiver; read; assigned), or in a function after an `eval` declared a
+    variable of that name, with a function made inside the evaluated code so that it is the same
+    whether the eval turns out direct (a local of the function) or not (the global one). The
+    name cannot be resolved when the code is compiled, which is another path through the
+    runtime than a variable in a slot."""
+    name = draw(st.sampled_from(DYNAMIC_NAMES))
+    taken = any(isinstance(i.op, CreateNamedVariable) and i.op.name == name for i in b.code)
+    mode = draw(st.sampled_from(NAMED_MODES[:3] if taken else NAMED_MODES))
+    lexical = mode in (NamedVariableMode.LET, NamedVariableMode.CONST)
+    outer = b.named_variable(name, mode, draw(a_callable(b)))
+    args = draw(st.lists(variable(b), max_size=2))
+    if lexical or draw(st.booleans()):                   # an evaluated `var` of a name that `let` declared is a SyntaxError
+        member = draw(a_callable(b))
+        with b.object_literal() as lit:
+            if draw(maybe(0.8)):                         # one time in five the object does not have it: the outer one is found
+                lit.add_property(name, member)
+        with b.with_(lit.result):
+            result = b.declare(b.call_function(outer, args))
+            b.declare(b.typeof(outer))
+            if mode is not NamedVariableMode.CONST and draw(maybe(0.3)):
+                b.reassign(outer, draw(a_callable(b)))
+                b.declare(b.call_function(outer, args))
+            draw(nested(b))
+        return result
+    with b.plain_function(Parameters(0)) as (f, _):
+        with b.code_string() as cs:
+            with b.plain_function(Parameters(0)) as (local, _):
+                b.do_return(b.typeof(b.this()))
+            b.named_variable(name, NamedVariableMode.VAR, local)
+        b.call_function(b.builtin(Builtins.EVAL), [cs.result])
+        b.declare(b.typeof(outer))
+        b.do_return(b.call_function(outer, args))
+    return b.declare(b.call_function(f, []))
 
 
 # ------------------------------------------------------------------------------- proxies

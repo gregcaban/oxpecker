@@ -1043,7 +1043,13 @@ def _lift_range(code: tuple[Instruction, ...], start: int, end: int, an: Analysi
             frames[-1] += 1
         elif isinstance(op, O.BeginCatch):
             w.leave_block()
-            w.emit_raw(f"}} catch ({w.declare(instr.inner_output())}) {{")
+            if not op.binding:
+                w.emit_raw("} catch {")
+            elif op.pattern is None:
+                w.emit_raw(f"}} catch ({w.declare(instr.inner_output())}) {{")
+            else:
+                target, _ = _pattern_text(w, op.pattern, list(instr.inner_outputs), [], declare=True)
+                w.emit_raw(f"}} catch ({target}) {{")
             w.enter_block()
         elif isinstance(op, O.BeginFinally):
             w.leave_block()

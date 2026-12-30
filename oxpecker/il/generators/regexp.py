@@ -15,7 +15,7 @@ from ..builder import Builder
 from ..environment import REGEXP, REGEXP_FEATURES, REGEXP_SYMBOL_METHODS, Builtins, Keys, Methods
 from ..ops import LoadRegExp, Parameters, ProbeLabel, RegExpFlag
 from ..program import Var
-from ..strategies import generator, instance, instance_maker, maybe, pick, variable
+from ..strategies import generator, instance, instance_maker, maybe, pick, syntax_ok, variable
 from ..types import ARRAY, FUNCTION, STRING
 from .calls import defining_op
 
@@ -63,6 +63,9 @@ def regexp_tree(draw, b: Builder) -> Var:
     return draw(literal(b))
 
 
+CHAIN = "optional-chaining"          # the reads of a match that may be null are `?.` where the target parses it
+
+
 @generator("regexp_constructor", family="api", weight=4, produces=REGEXP)
 @st.composite
 def regexp_constructor(draw, b: Builder) -> Var:
@@ -97,9 +100,9 @@ def regexp_exec(draw, b: Builder, re: Var) -> Var:
         return b.declare(b.call_method(re, Methods.REG_EXP_TEST, [s]))
     m = b.declare(b.call_method(re, Methods.REG_EXP_EXEC, [s]))
     for key in draw(st.lists(st.sampled_from(MATCH_KEYS), max_size=3)):
-        v = b.get_property(m, key, optional=True)
+        v = b.get_property(m, key, optional=syntax_ok(CHAIN))
         if key is Keys.GROUPS and REGEXP_FEATURES.named_groups and draw(st.booleans()):
-            v = b.get_property(v, draw(st.sampled_from((Keys.G1, Keys.G2))), optional=True)
+            v = b.get_property(v, draw(st.sampled_from((Keys.G1, Keys.G2))), optional=syntax_ok(CHAIN))
         b.declare(v)
     return m
 
@@ -115,7 +118,7 @@ def regexp_exec_loop(draw, b: Builder) -> None:
     found = b.declare(b.create_array([]))
     with b.repeat(draw(st.integers(2, 5))):
         m = b.call_method(re, Methods.REG_EXP_EXEC, [s])
-        b.call_method(found, Methods.ARRAY_PUSH, [b.get_property(m, Keys.INDEX_0, optional=True), b.get_property(re, Keys.LAST_INDEX)])
+        b.call_method(found, Methods.ARRAY_PUSH, [b.get_property(m, Keys.INDEX_0, optional=syntax_ok(CHAIN)), b.get_property(re, Keys.LAST_INDEX)])
         if draw(maybe(0.2)):
             b.set_property(re, Keys.LAST_INDEX, draw(variable(b)))
     b.probe()

@@ -1,39 +1,50 @@
-// [array]
-const arr0 = [];
 // [symbol]
+var arr0 = [];
+var f1 = Symbol;
 const s2 = "\\";
-const v3 = Symbol.for(s2);
-// [builtin_function]
-var f4 = parseInt;
 // [builtin_object_instance]
-var o6 = new WeakSet();
+f1.for(s2);
+var f5 = WeakSet;
+var o6 = new f5();
 // [number_computation]
-var n9 = 2;
-const s10 = s2 && s2;
-var n11 = Math.sqrt(s10);
-Math.sqrt(s2);
-__probe("step", s10, n9, o6, f4, v3, s2);
+var o8 = Math;
+let n9 = 2;
+var n11 = o8.sqrt(s2 && s2);
+let n12 = o8.sqrt(s2);
+__probe("step", n12, n11, n9, o8, o6, f5);
 // [trivial_function]
 var f13 = function () {
     return n11;
 };
-__probe("step", f13, n11, s10, n9, o6, f4);
+__probe("step", f13, n12, n11, n9, o8, o6);
 // [integer]
-var n14 = 0xbfffffff;
-__probe("step", n14, f13, n11, s10, n9, o6);
-// [computed_property_update]
-o6[n14] %= n14;
-__probe("step", n14, f13, n11, s10, n9, o6);
-function f15(p16, p17, p18, p19 = Math) {
-    var n21 = 0;
+let n14 = 0xbfffffff;
+__probe("step", n14, f13, n12, n11, n9, o8);
+// [element_assignment]
+o6[-2] = f5;
+__probe("step", n14, f13, n12, n11, n9, o8);
+// [super_property_update]
+var o16 = {
+    __proto__: arr0,
+    m() {
+        super.value += n11;
+    },
+};
+const v18 = o16["m"]();
+__probe("step", v18, o16, n14, f13, n12, n11);
+// [builtin]
+("").matchAll(v18);
+let f20 = Boolean;
+__probe("step", f20, v18, o16, n14, f13, n12);
+function f21(p22, p23) {
+    let n24 = 0;
+    var n25 = n24;
     return n14;
 }
-for (let i22 = 0; i22 < 10; i22++) {
-    var n24 = 4;
-    let b25 = i22 == n24;
-    if (b25) {
-        f4.call(arr0, s2);
+for (let i26 = 0; i26 < 10; i26++) {
+    var b31 = (i26 % 5) == 0;
+    if (b31) {
     }
-    f15(arr0, f13, s10, Math);
+    var n34 = f21(b31, f20);
 }
-__probe("end", f15, n14, f13, n11, s10, n9);
+__probe("end", f21, f20, v18, o16, n14, f13);

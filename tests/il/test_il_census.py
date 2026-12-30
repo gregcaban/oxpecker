@@ -29,7 +29,6 @@ ACCEPTED: dict[str, str] = {
     r"Probe\.label=(JAVA|PAUSE)": "labels no code writes: the Java and the continuation generators probe with STEP",
     r"BeginRepeatLoop\.declaration=CONST|BeginForLoopCondition\.declaration=CONST": "the loop's own afterthought assigns the variable",
     r"pattern:Destruct/(PropertyTarget|ElementTarget|ComputedTarget)": "a declaration binds names only: member targets are for assignments",
-    r"CreateNamedVariable": "built, lifted and mutated, and emitted by no generator; to be wired with the generator for names found dynamically",
 }
 # An operator of a compound assignment or an update is sampled evenly from its enum: with a dozen
 # values and an operation drawn a few dozen times, a zero there is sampling and says nothing (and

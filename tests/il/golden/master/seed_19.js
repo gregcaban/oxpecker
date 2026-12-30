@@ -1,28 +1,31 @@
 // [null]
-var v0 = null;
-// [string]
-const s4 = "😀";
-__probe("step", s4, v0);
+let v0 = null;
+// [bigint]
+const big1 = 375n;
+// [boolean]
+var b2 = true;
+let b3 = true;
+// [builtin_function]
+var f5 = isNaN;
+__probe("step", f5, b3, b2, big1, v0);
 // [number_computation]
-v0 || v0;
-const o7 = Math;
-var n8 = 256;
-const v9 = n8 + o7;
-var n10 = +o7;
-var n11 = o7.max(o7, n8);
-__probe("step", v9, n8, o7, s4, v0);
-// [typed_array_from]
-n11 - true;
-o7[6];
-const n16 = 16;
-const o17 = new ArrayBuffer(n16);
-const o18 = o17;
-let n19 = 0;
-var n20 = 1;
-var o22 = new Int32Array(o18, n19, n20);
-const o23 = o22;
-const v25 = o23.byteLength;
-var v26 = o23.buffer;
-const v27 = v26;
-__probe("step", v27, v26, v25, o23, o22, n20);
-o7 % n10;
+var v6 = v0 || v0;
+const v9 = 256 + Math;
++Math;
+var n11 = Math.max(Math, 256);
+__probe("step", v9, v6, f5, b3, b2, big1);
+// [binary]
+const n12 = n11 - b3;
+__probe("step", n12, n11, v9, v6, f5, b3);
+// [integer]
+var n13 = 2;
+__probe("step", n13, n12, n11, v9, v6, f5);
+// [element_update]
+Math[6] &= n13;
+__probe("step", n13, n12, n11, v9, v6, f5);
+// [computed_property_retrieval]
+const v14 = Math[v6];
+__probe("step", v14, n13, n12, n11, v9, v6);
+// [callback_property]
+Math.toString = f5;
+__probe("step", v14, n13, n12, n11, v9, v6);

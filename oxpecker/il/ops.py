@@ -1480,9 +1480,25 @@ class BeginTry(Operation):                          # 2842
 
 
 @dataclass(frozen=True)
-class BeginCatch(Operation):                        # 2850; inner: the exception
-    num_inner_outputs = 1
+class BeginCatch(Operation):                        # 2850; inner: the exception, a pattern's bindings, or nothing
+    """`catch (e)`, `catch ({message, name})` or `catch ([a, b])` with a pattern (names only, and
+    nothing that takes an input: the clause has no place to evaluate one before the throw), and
+    `catch {` with `binding` off."""
+    pattern: Pattern | None = None
+    binding: bool = True
     attrs = _BS | _BE | _P
+
+    def __post_init__(self) -> None:
+        if self.pattern is not None:
+            if not self.binding:
+                raise ValueError("a catch without a binding has no pattern")
+            if not declares_only(self.pattern) or num_extra_inputs(self.pattern):
+                raise ValueError("a catch pattern binds names and takes no inputs (no defaults, computed keys or member targets)")
+
+    def inner_outputs(self) -> int:
+        if not self.binding:
+            return 0
+        return 1 if self.pattern is None else num_bindings(self.pattern)
 
 
 @dataclass(frozen=True)

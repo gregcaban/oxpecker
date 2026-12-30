@@ -8,6 +8,8 @@ lineages (default PROGRAMS/4), counts
 - every operation class of oxpecker/il/ops.py,
 - every value of every field of an operation that is a boolean or an enum,
 - the kinds of target in the patterns of the destructuring operations and of parameter lists,
+- whether an operation that may carry a pattern (a for-of head, a catch clause) has none, an object
+  pattern or an array pattern,
 
 and prints what is at zero and what was seen K times or fewer (default 5). No Rhino is run: it
 takes about two minutes for 600 programs and is the same on every target but for the forms the
@@ -37,6 +39,7 @@ from oxpecker.il import ops as O  # noqa: E402
 from oxpecker.il.mutate import lineage  # noqa: E402
 from oxpecker.il.strategies import generate  # noqa: E402
 
+OPTIONAL_PATTERN = (O.BeginForEachLoop, O.BeginCatch)      # a `pattern` field that may be None
 PATTERN_TARGETS = ("Binding", "ObjectPattern", "ArrayPattern", "PropertyTarget", "ElementTarget", "ComputedTarget")
 
 
@@ -78,6 +81,9 @@ def census(programs: int = 600, lineages: int | None = None) -> dict[str, Any]:
             for v in _domain(f.type) or ():
                 fields[f"{c.__name__}.{f.name}={getattr(v, 'name', v)}"] = 0
     targets: Counter[str] = Counter({f"{w}/{t}": 0 for w in ("Destruct", "DestructAndReassign") for t in PATTERN_TARGETS})
+    for c in OPTIONAL_PATTERN:
+        for shape in ("NONE", "ObjectPattern", "ArrayPattern"):
+            fields[f"{c.__name__}.pattern={shape}"] = 0
 
     def count(code) -> None:
         for i in code:
@@ -89,6 +95,8 @@ def census(programs: int = 600, lineages: int | None = None) -> dict[str, Any]:
                     key = f"{type(op).__name__}.{f.name}={getattr(v, 'name', v)}"
                     if key in fields:
                         fields[key] += 1
+            if isinstance(op, OPTIONAL_PATTERN):
+                fields[f"{type(op).__name__}.pattern={'NONE' if op.pattern is None else type(op.pattern).__name__}"] += 1
             if isinstance(op, (O.Destruct, O.DestructAndReassign)):
                 _targets(op.pattern, type(op).__name__, targets)
 
