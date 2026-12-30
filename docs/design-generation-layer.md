@@ -1709,7 +1709,7 @@ running during the first, so its rate is low:
 | Java-type signatures | 1,240 | 1,112 | 1,149 |
 
 Forty-eight lines more with a tenth fewer programs is no gain that one pair of runs can show;
-the spread between runs is still unmeasured. By class it is not noise all the same: the
+the spread between runs was unmeasured then (it is 66 lines at 27 minutes, below). By class it is not noise all the same: the
 classes that turn a program into code gained (`optimizer.BodyCodegen` 17 lines,
 `interpreterv2.Compiler` 13, `Interpreter` 13, `CodeGenerator` 12, `Parser` 10, `IRFactory` 9)
 and the library lost, as it does with fewer programs (`ScriptableObject` 20, `Node` 20,
@@ -1729,6 +1729,34 @@ compound and logical assignments (`++super.k`, `super.k ^= v`, `super.__proto__ 
 signature per value. A crash seen 115 times on
 upstream is the labelled `for` of 5.11 inside `Function(text)`, where the shrinkers cannot
 reach. Not read: the records over 25 lines that did not match a family by signature.
+
+**The spread between runs (2026-12-30).** Four campaigns of the 27-minute configuration on
+`master` (upstream `a2b607f3c5`, three modes; 1,620 seconds from an empty corpus, five
+generator processes, a JVM per mode, the shrink process, no class files;
+`runs/spread-2026-12-30-*`), one after the other from one copy of the tree: seed 11 twice,
+then seeds 12 and 13.
+
+| | seed 11 | seed 11 again | seed 12 | seed 13 |
+|---|---|---|---|---|
+| lines (of 54,017) | 34,418 (63.7 %) | 34,480 (63.8 %) | 34,372 (63.6 %) | 34,324 (63.5 %) |
+| branches (of 29,713) | 16,356 | 16,345 | 16,324 | 16,277 |
+| programs run | 44,020 | 39,156 | 40,790 | 34,901 |
+| corpus entries | 2,058 | 2,026 | 2,201 | 1,880 |
+
+One seed twice differs by 62 lines and 11 branches, with a ninth fewer programs in the run
+that reached more: a campaign is not repeatable to the line, because how many programs fit in
+the time depends on the machine and the corpus on what arrived first. The four span 156 lines
+(0.29 of a percentage point) and 79 branches; their standard deviation is 66 lines and 35
+branches. That is the unit from here on: a difference between two campaigns of this
+configuration is reported as a multiple of 66 lines, and under two of them (about 130 lines, a
+quarter of a point) it is not a gain. By that measure the census's 48 lines above are 0.7 of
+the spread, and the 468 and 348 lines of the parameter-list round (0.9 and 0.7 of a point on
+the older master) are several times it, if the spread was the same then, which was not
+measured. The machine was not idle (a load average of 4 before the first run, macOS's storage
+scan among it; what ran beside the later three was not recorded), and the programs
+run differ by a quarter between the runs; the fewest programs and the fewest lines are the
+same run, so some of the spread is throughput. The hour-long configuration's spread is not
+measured: it has one run per commit.
 
 ## 27. Open items
 
@@ -1776,7 +1804,8 @@ reach. Not read: the records over 25 lines that did not match a family by signat
 - The shrinkers do not work inside a string that holds code or inside a regexp pattern: a
   finding in `Function(text)` stays a long string, and a regexp that crashes stays as drawn
   (two of the campaign of 2026-12-29).
-- The run-to-run spread of a campaign is unmeasured; every coverage figure is one run.
+- The run-to-run spread is measured for the 27-minute configuration only (66 lines, section 26), on a
+  machine that was not idle; the hour-long run's is not, and no figure before 2026-12-30 has one.
 - A fault both modes share is invisible to the loop. Five are known, none found by it (two
   numeric-key faults in object patterns read off the parser, `o["g"]?.()`, three regexps the
   spec allows, a regexp literal in a class file).
