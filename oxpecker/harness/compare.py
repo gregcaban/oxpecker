@@ -55,6 +55,8 @@ class Verdict:
         # Numbers become '#', except zero: -0 vs 0 is its own class of bug.
         first = re.sub(r"(?<![A-Za-z_#])(-?)(\d+(\.\d+)?(e[+-]?\d+)?)",
                        lambda m: m.group(1) + "0" if float(m.group(2)) == 0 else "#", first)
+        if self.kind == JAVA_TYPES:
+            first = _type_pairs(first)
         return f"{self.kind}:{first}"
 
     def to_json(self) -> dict:
@@ -92,6 +94,27 @@ class Verdict:
         if self.java_type_diff:
             s += " [java types: " + "; ".join(self.java_type_diff) + "]"
         return s
+
+
+def _type_pairs(first: str) -> str:
+    """`diff Double,Double,Integer vs Integer,Double,Integer` as `diff Double vs Integer`: the
+    distinct pairs of types that differ at the same place, the reference mode's (the interpreter's)
+    on the left and on the right the compiler's, or the mode the lead names as standing alone.
+    A probe shows the types of everything in its value, so one cause (a whole number that
+    compiled code keeps as an Integer) gave a signature for every combination of places it
+    showed in: 855 in an hour. A list cut short by `_short` loses its last, partial entry."""
+    import re
+    m = re.match(r"(.*?)(\S+) vs (\S+)$", first)
+    if not m or "," not in m.group(2) + m.group(3):
+        return first
+    sides = []
+    for text in m.group(2, 3):
+        types = text.rstrip("…").split(",")
+        sides.append(types[:-1] if text.endswith("…") else types)
+    pairs = sorted({(x, y) for x, y in zip(*sides) if x != y and x and y})
+    if not pairs:
+        return first
+    return m.group(1) + ", ".join(f"{x} vs {y}" for x, y in pairs)
 
 
 # Reasons that carry a message: `MODE crashed: CLASS: first line` and `status A=throw vs B=ok (Error:

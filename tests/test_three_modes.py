@@ -126,3 +126,18 @@ def test_a_slow_interpreter_is_alone_though_the_other_two_differ_in_a_java_type(
 def test_the_modes_of_a_target_come_from_the_registry():
     assert targets.modes("1.9.2") == ("interpreted", "compiled")
     assert targets.modes("master") == ("interpreted", "compiled", V2)
+
+
+def test_a_java_type_signature_is_the_pairs_of_types_and_not_their_places():
+    def signature(a: str, b: str, third: str | None = None) -> str:
+        return compare_run(run(ok("interpreted", valueJavaTypes=a), ok("compiled", valueJavaTypes=b),
+                               ok(V2, valueJavaTypes=third or a))).signature()
+
+    one = "java-types:diff Double vs Integer"
+    assert signature("Double", "Integer") == one
+    assert signature("Double,Double,Integer,Double", "Integer,Double,Integer,Integer") == one
+    assert signature("String,Double,Double", "String,Double,Integer") == one
+    assert signature("Double,Integer", "Integer,Double") == "java-types:diff Double vs Integer, Integer vs Double"
+    long = ",".join(["Double"] * 30)
+    assert signature(long, long.replace("Double", "Integer")) == one                      # cut short for display
+    assert signature("Double,Double", "Double,Double", "Double,Integer") == "java-types:interpreted-v2 alone: diff Double vs Integer"
