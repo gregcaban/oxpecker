@@ -29,7 +29,14 @@ class InvalidProgram(Exception):
     def __init__(self, kind: str, message: str, index: int | None = None):
         super().__init__(f"{kind}: {message}" + (f" (at {index})" if index is not None else ""))
         self.kind = kind
+        self.message = message
         self.index = index
+
+    def __reduce__(self):
+        # an exception is pickled as its class and `args` (here the one formatted text), and loading that
+        # called __init__ with one argument: raised in a generator process of `fuzz --workers`, it broke
+        # the pool with a TypeError instead of arriving
+        return (InvalidProgram, (self.kind, self.message, self.index))
 
 
 @dataclass(frozen=True, slots=True)

@@ -118,6 +118,23 @@ def test_a_named_variable_is_not_a_bare_assignment_in_strict_code_nor_named_twic
         assert e.value.kind == "singular", modes
 
 
+def test_programs_that_name_a_variable_several_times_verify():
+    """A name declared with `let` is not named again, by any mode: 4,000 programs after two campaigns
+    ended on one that did (a generator process raised InvalidProgram, which then could not be
+    unpickled and broke the pool)."""
+    import pickle
+
+    from oxpecker.il.strategies import generate
+
+    several = 0
+    for seed in range(4000, 4400):
+        code = generate(seed, families=("calls",)).code
+        several += sum(isinstance(i.op, O.CreateNamedVariable) for i in code) >= 3
+    assert several >= 5, several
+    e = pickle.loads(pickle.dumps(InvalidProgram("singular", "a is named again", 7)))
+    assert (e.kind, e.index, str(e)) == ("singular", 7, "singular: a is named again (at 7)")
+
+
 EMITS = {
     "catch_forms": (O.BeginCatch,),
     "dynamic_name_call": (O.CreateNamedVariable,),

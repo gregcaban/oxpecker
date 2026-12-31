@@ -192,7 +192,7 @@ def a_callable(draw, b: Builder) -> Var:
 
 @generator("dynamic_name_call", family="calls", weight=5, block=True, sloppy_only=True, toggle="with")
 @st.composite
-def dynamic_name_call(draw, b: Builder) -> Var:
+def dynamic_name_call(draw, b: Builder) -> Var | None:
     """A variable with a chosen name (`var a = f;`, a bare `a = f;`, `let` or `const` where the
     program has not used the name), then the name used where only the run can say what it
     means: inside `with (o)` where `o` has a member of that name (called, so the member is the
@@ -201,7 +201,12 @@ def dynamic_name_call(draw, b: Builder) -> Var:
     whether the eval turns out direct (a local of the function) or not (the global one). The
     name cannot be resolved when the code is compiled, which is another path through the
     runtime than a variable in a slot."""
-    name = draw(st.sampled_from(DYNAMIC_NAMES))
+    named = {i.op.identifier: i.op.mode for i in b.code if isinstance(i.op, CreateNamedVariable)
+             and i.op.mode in (NamedVariableMode.LET, NamedVariableMode.CONST)}
+    free = [n for n in DYNAMIC_NAMES if n not in named]            # a name `let` or `const` declared is not named again
+    if not free:
+        return None
+    name = draw(st.sampled_from(free))
     taken = any(isinstance(i.op, CreateNamedVariable) and i.op.identifier == name for i in b.code)
     mode = draw(st.sampled_from(NAMED_MODES[:3] if taken else NAMED_MODES))
     lexical = mode in (NamedVariableMode.LET, NamedVariableMode.CONST)
