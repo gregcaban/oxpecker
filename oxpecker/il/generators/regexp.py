@@ -12,11 +12,11 @@ from hypothesis import strategies as st
 
 from .. import regexp as rx
 from ..builder import Builder
-from ..environment import REGEXP, REGEXP_FEATURES, REGEXP_SYMBOL_METHODS, Builtins, Keys, Methods
+from ..environment import LEGACY_REGEXP_TEXTS, REGEXP, REGEXP_FEATURES, REGEXP_SYMBOL_METHODS, TEXTS, Builtins, Keys, Methods
 from ..ops import LoadRegExp, Parameters, ProbeLabel, RegExpFlag
 from ..program import Var
 from ..strategies import generator, instance, instance_maker, maybe, pick, syntax_ok, variable
-from ..types import ARRAY, FUNCTION, STRING
+from ..types import ARRAY, FUNCTION, STRING, Key
 from .calls import defining_op
 
 FLAG_SETS: tuple[RegExpFlag, ...] = (
@@ -222,3 +222,64 @@ def regexp_properties(draw, b: Builder, re: Var) -> Var:
     if key is Keys.MATCH_ALL:
         result = b.call_method(b.builtin(Builtins.ARRAY), Methods.ARRAY_CTOR_FROM, [result])
     return b.declare(result)
+
+
+LEGACY_FLAGS = ("", "", "i", "g", "u", "iu", "y", "m")
+
+
+@generator("regexp_legacy_text", family="api", weight=5)
+@st.composite
+def regexp_legacy_text(draw, b: Builder) -> Var | None:
+    """`new RegExp(text, flags)` over pattern text of the legacy grammar, which the pattern tree
+    does not draw: octal escapes, a backreference past the last group, control and hex escapes,
+    a named backreference with no named group, a brace that is no quantifier. With `u` most of
+    them are a SyntaxError, caught; the others are matched against a string."""
+    text = b.load_string(draw(st.sampled_from(LEGACY_REGEXP_TEXTS)))
+    flags = b.load_string(draw(st.sampled_from(LEGACY_FLAGS)))
+    subject_text = b.load_string(draw(st.sampled_from(TEXTS + LEGACY_REGEXP_TEXTS)))
+    out = None
+    with b.try_() as t:
+        re = b.declare(b.construct(b.builtin(Builtins.REG_EXP), [text, flags]))
+        out = b.declare(b.call_method(re, Methods.REG_EXP_EXEC, [subject_text]))
+        b.declare(b.get_property(re, Keys.SOURCE))
+        with t.catch():
+            b.probe(ProbeLabel.CATCH)
+    return out
+
+
+@generator("regexp_own_exec", family="api", weight=4, block=True)
+@st.composite
+def regexp_own_exec(draw, b: Builder) -> Var | None:
+    """A regexp with an `exec` of its own (which calls the builtin one), then `split`, `replace`
+    or `match` of a string with it: the string methods may not use their fast paths over a
+    regexp whose `exec` is not the builtin, and run the loop the specification writes. For
+    `split` the regexp's constructor is half the time an object whose `Symbol.species` answers
+    with the regexp itself, so the splitter is the one with the `exec`."""
+    re = draw(literal(b))
+    s = draw(subject(b, re))
+    prototype = b.get_property(b.builtin(Builtins.REG_EXP), Keys.PROTOTYPE)
+    builtin_exec = b.declare(b.get_property(prototype, Keys.EXEC))
+    with b.plain_function(Parameters(1), types=[STRING]) as (own, args):
+        b.probe()
+        b.do_return(b.call_method(builtin_exec, Methods.FUNCTION_CALL, [b.this(), args[0]]))
+    b.set_property(re, Keys.EXEC, own)
+    form = draw(st.integers(0, 3))
+    if form <= 1 and draw(st.booleans()):
+        with b.plain_function(Parameters(2)) as (species, _):
+            b.do_return(re)
+        symbol = b.get_property(b.builtin(Builtins.SYMBOL), Keys.SPECIES)
+        with b.object_literal() as constructor:
+            constructor.add_computed(symbol, species)
+        b.set_property(re, Key("constructor"), constructor.result)
+    out = None
+    with b.try_() as t:
+        if form <= 1:
+            limit = [b.load_int(draw(st.integers(0, 3)))] if draw(maybe(0.3)) else []
+            out = b.declare(b.call_method(s, Methods.STRING_SPLIT, [re, *limit]))
+        elif form == 2:
+            out = b.declare(b.call_method(s, Methods.STRING_REPLACE, [re, b.load_string(draw(st.sampled_from(TEXTS)))]))
+        else:
+            out = b.declare(b.call_method(s, Methods.STRING_MATCH, [re]))
+        with t.catch():
+            b.probe(ProbeLabel.CATCH)
+    return out

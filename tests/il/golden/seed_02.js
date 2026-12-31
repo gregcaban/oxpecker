@@ -1,36 +1,57 @@
 // [undefined]
 let v0 = undefined;
 // [binary]
-let n3 = 4.94065645841246544e-324 >>> 4.94065645841246544e-324;
+const n3 = 4.94065645841246544e-324 >>> 4.94065645841246544e-324;
 __probe("step", n3, v0);
 // [array_holes]
 var arr4 = [, 0o5616, , ,];
 var v5 = arr4;
 __probe("step", v5, arr4, n3, v0);
-// [array_from]
-let f6 = Array;
-var f7 = function (p8, p9) {
-    return p8;
-};
-var arr10 = f6.from(arr4, f7);
-const arr11 = arr10;
-__probe("step", arr11, arr10, f7, f6, v5, arr4);
-// [computed_property_assignment]
-arr4[0o5616] = 0o5616;
-__probe("step", arr11, arr10, f7, f6, v5, arr4);
-// [function_call]
-const v12 = f7(arr10, n3);
-__probe("step", v12, arr11, arr10, f7, f6, v5);
-// [update]
-v5 /= v5;
-__probe("step", v12, arr11, arr10, f7, f6, v5);
+// [data_view]
+var n7 = 24;
+let o8 = new ArrayBuffer(n7);
+const o9 = o8;
+var o11 = new DataView(o9);
+const o12 = o11;
+let n13 = 0;
+try {
+    let v14 = o12.setUint8(n13, 4.94065645841246544e-324);
+    const v15 = v14;
+} catch (e16) {
+    __probe("catch", e16, n13, o12, o11, o9, o8);
+}
+let n17 = 7;
+const b18 = true;
+try {
+    let v19 = o12.setFloat32(n17, n3, b18);
+    const v20 = v19;
+} catch (e21) {
+    __probe("catch", e21, b18, n17, n13, o12, o11);
+}
+var b23 = false;
+try {
+    const v25 = o12.setUint32(23, n7, b23);
+} catch (e26) {
+    __probe("catch", e26, b23, b18, n17, n13, o12);
+}
+__probe("step", b23, b18, n17, n13, o12, o11);
+// [computed_method_call]
+const v28 = arr4["toString"]();
+__probe("step", v28, b23, b18, n17, n13, o12);
+// [property_configuration]
+Object.defineProperty(o11, "done", { get: ArrayBuffer, set: ArrayBuffer });
+__probe("step", v28, b23, b18, n17, n13, o12);
+// [reassignment]
+o11[9]--;
+v5 = v28;
+__probe("step", v28, b23, b18, n17, n13, o12);
 // [super_property_update]
-var arr13 = [arr10, n3, 0o5616, 0o5616, 0o5616];
-var o15 = {
-    __proto__: arr13,
+var o31 = {
+    __proto__: o12,
     m() {
-        super.has += v12;
+        super.m *= n17;
     },
 };
-o15["m"]();
-__probe("step", o15, arr13, v12, arr11, arr10, f7);
+var s32 = "m";
+o31[s32]();
+__probe("step", s32, o31, v28, b23, b18, n17);

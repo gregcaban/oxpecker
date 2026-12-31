@@ -1,39 +1,31 @@
 // [array]
-const arr2 = [1000000000.0];
+var arr2 = [1000000000.0];
 let arr3 = [arr2, arr2];
-// [string]
-let s5 = "è\\å\u001e򯬟";
-__probe("step", s5, arr3, arr2);
-// [unary]
-const b6 = !256;
-__probe("step", b6, s5, arr3, arr2);
-// [integer]
-var n7 = 0x9a47;
-__probe("step", n7, b6, s5, arr3, arr2);
-// [computed_method_call]
-var v9 = arr2["flat"](n7);
-__probe("step", v9, n7, b6, s5, arr3, arr2);
-// [primitive_method_call]
-var s10 = s5.bold();
-__probe("step", s10, v9, n7, b6, s5, arr3);
-function f11(p12, p13, p14, p15) {
-    p13 >>= 256;
-    return arr3;
+__probe("step", arr3, arr2);
+// [element_assignment]
+arr3[7] = arr2;
+__probe("step", arr3, arr2);
+// [function_call]
+const n6 = Number(false);
+__probe("step", n6, arr3, arr2);
+// [computed_property_retrieval]
+var arr7 = arr3[arr2];
+__probe("step", arr7, n6, arr3, arr2);
+function f8(p9, p10, p11, p12) {
+    256 >>> n6;
+    return 256;
 }
-function f16(p17, p18, p19) {
-    [128, 10, 2, 10, 0];
-    const n21 = 0x177;
-    var b22 = arr3 > arr2;
-    var n23 = 0o12;
-    return s10;
+function f14(p15, p16) {
+    var n17 = 0b1111111111111111;
+    return arr7;
 }
-for (let i24 = 0; i24 < 100; i24++) {
-    const arr26 = f11(s5, s10, f11, 256);
+for (let i19 = 0; i19 < 10; i19++) {
+    var n21 = f8(256, f14, f14, i19);
 }
-for (let i27 = 0; i27 < 100; i27++) {
-    f16(f11, 1000000000.0, 1000000000.0);
+for (let i22 = 0; i22 < 10; i22++) {
+    const arr24 = f14(arr7, i22);
 }
-__probe("warm", f16, f11, s10, v9, n7, b6);
-const s30 = f16(Number, 256, v9);
-let arr31 = f11(s5, "flat", 1000000000.0, n7);
-__probe("end", arr31, s30, f16, f11, s10, v9);
+__probe("warm", f14, f8, arr7, n6, arr3, arr2);
+const arr25 = f14(arr3, arr7);
+let n26 = f8(256, Number, false, arr25);
+__probe("end", n26, arr25, f14, f8, arr7, n6);

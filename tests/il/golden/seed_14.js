@@ -1,108 +1,93 @@
 // [builtin_object_instance]
-var f0 = Date;
-const o1 = new f0();
-// [string]
-const s2 = "Ë·";
+let f0 = Date;
+var o1 = new f0();
+// [builtin_function]
+const f3 = parseFloat;
 // [boolean]
 var b4 = true;
-// [integer]
-const n5 = 0b1000110011000001;
 // [property_assignment]
-o1.then = parseFloat;
-__probe("step", n5, b4, s2, o1, f0);
-// [length_change]
-o1.length = 0;
-__probe("step", n5, b4, s2, o1, f0);
+o1.then = f3;
+__probe("step", b4, f3, o1, f0);
+// [element_update]
+o1[-1] -= 0b1000110011000001;
+__probe("step", b4, f3, o1, f0);
+// [number_computation]
+var o6 = Math;
+const n7 = 128;
+var n8 = +n7;
+var n9 = o6.round(n7);
+const n10 = +n7;
+~b4;
+~n10;
+let n13 = b4 * b4;
+o6.abs(n10);
+__probe("step", n13, n10, n9, n8, n7, o6);
 // [builtin_object_instance]
-let o8 = new Map();
-__probe("step", o8, n5, b4, s2, o1, f0);
-// [object_literal]
-var o22 = {
-    f: o8,
-    g() {
-        this?.[o1];
-        var n12 = 4294967294;
-        let n14 = 5e-324;
-        var n15 = s2 * n12;
-        var n16 = +Math;
-        var n17 = n12 >>> 3;
-        3 + n17;
-        let n19 = Math.max(n16, s2);
-        const n20 = Math.imul(s2, n19);
-        Math.sqrt(Math);
-        return n20;
+var f15 = WeakSet;
+let o16 = new f15();
+__probe("step", o16, f15, n13, n10, n9, n8);
+// [special_number]
+const n17 = Infinity;
+__probe("step", n17, o16, f15, n13, n10, n9);
+// [super_property_update]
+var o19 = {
+    __proto__: o1,
+    m() {
+        super.next *= n9;
     },
 };
-__probe("step", o22, o8, n5, b4, s2, o1);
-// [activation_pair]
-var f23 = function (p24, p25) {
-    let n27 = 2147483647;
-    let n28 = 1000;
-    let n29 = n28;
-    var n30 = 0;
-    n29 = p25 >>> n30;
-    const n33 = n27 < n27 ? n27 : n27;
-    n29 = n33;
-    const n34 = n27 * n27;
-    n29 = n34;
-    const b35 = n27 < p25;
-    n29 = b35 ? n27 : p25;
-    let n37 = ~n27;
-    n29 = n37;
-    var n38 = n27 + n29;
-    return n38;
+var v21 = o19["m"]();
+__probe("step", v21, o19, n17, o16, f15, n13);
+// [do_while_loop]
+delete o16[v21];
+var n24 = 0;
+do {
+    var n26 = n24++;
+} while ((() => {
+    let n27 = 2;
+    let b28 = n24 < n27;
+    return b28;
+})());
+__probe("step", n24, v21, o19, n17, o16, f15);
+function f29(p30, p31, p32) {
+    for (let i33 of v21) {
+        var o35 = arguments;
+        var o36 = { value: n10 };
+        const o37 = Reflect;
+        var b39 = o37.defineProperty(o35, "1", o36);
+        var b40 = b39;
+        const v41 = o35[1];
+        var v42 = v41;
+    }
+    return p31;
+}
+for (let i43 = 0; i43 < 100; i43++) {
+    f29(f29, 0, o1);
+}
+__probe("warm", f29, n24, v21, o19, n17, o16);
+// [super_method_call]
+var o48 = {
+    __proto__: o19,
+    m() {
+        super.hasOwnProperty(n7, o19);
+    },
 };
-var f39 = function (p40, p41) {
-    let o42 = arguments;
-    const v44 = o42[0];
-    let n45 = 2147483647;
-    let n46 = n45;
-    let n47 = 1000;
-    let n48 = n47;
-    var n50 = p41 >>> 0;
-    n48 = n50;
-    n48 = n46 < n46 ? n46 : n46;
-    n48 = n46 * n46;
-    n48 = n46 < p41 ? n46 : p41;
-    n48 = ~n46;
-    let n57 = n46 + n48;
-    return n57;
-};
-let n58 = 1000;
-var n59 = f23(n58, s2);
-var n60 = f39(n58, s2);
-var arr61 = [n59, n60];
-const arr62 = arr61;
-__probe("step", arr62, arr61, n60, n59, n58, f39);
+const v50 = o48["m"]();
+__probe("step", v50, o48, f29, n24, v21, o19);
 // [update]
-f23 &= f39;
-__probe("step", arr62, arr61, n60, n59, n58, f39);
-// [number_computation]
-var n66 = 4503599627370496.0 << Map;
-var n67 = Math.trunc(n66);
-let b68 = !n66;
-var n69 = Map - n67;
-Math.max(n67, f39);
-__probe("step", n69, b68, n67, n66, arr62, arr61);
-n59 << n69;
-function f72(p73, p74 = s2, p75, p76) {
-    let n77 = p76.length;
-    return n69;
+n24 &= n24;
+__probe("step", v50, o48, f29, n24, v21, o19);
+// [plain_function]
+[2.0, 3.0, 2.0, 5e-324, 1.5, 4503599627370496.0, 1e+21];
+f0 << o6;
+function f53(p54, ...p55) {
+    let arr56 = p55.sort();
+    const b57 = n17 in o1;
+    return f3;
 }
-for (let i78 = 0; i78 < 100; i78++) {
-    let n80 = f72(n60, s2, s2, arr61);
-}
-__probe("warm", f72, n69, b68, n67, n66, arr62);
-// [proxy]
-new Proxy(Math, { deleteProperty: f72 });
-__probe("step", f72, n69, b68, n67, n66, arr62);
-// [reflect_call]
-let s85 = "a";
-const v87 = Reflect.apply(parseFloat, arr62, []);
-var v88 = v87;
-__probe("step", v88, v87, s85, f72, n69, b68);
-// [bigint]
-var big90 = 9465n;
-__probe("step", big90, v88, v87, s85, f72, n69);
-var n91 = f72(n60, s2, s2, arr62);
-__probe("changed", n91, big90, v88, v87, s85, f72);
+const f58 = f53(f15, f53);
+__probe("step", f58, f53, v50, o48, f29, n24);
+// [binary]
+var n59 = n8 >> f0;
+__probe("step", n59, f58, f53, v50, o48, f29);
+f29(o48, n8, o6);

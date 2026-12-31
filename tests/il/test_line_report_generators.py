@@ -1,7 +1,10 @@
 """The constructs the line report of the coverage runs still listed as never run, and their
 generators: a catch clause with a pattern or without a binding, a for-of head that is a
-destructuring pattern (oxpecker/il/generators/control.py), and a name that is found when the
-program runs, in a `with` object or after an eval declared it (generators/runtime.py)."""
+destructuring pattern (oxpecker/il/generators/control.py), a name that is found when the
+program runs, in a `with` object or after an eval declared it, a proxy's writes
+(generators/runtime.py), a literal of more than ten members in a function (compiler.py), loose
+equality across types (operations.py), array methods on receivers that are not dense arrays
+and typed-array copies (builtins.py)."""
 
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ import oxpecker.il.templates  # noqa: F401  (registration)
 from oxpecker.il import ops as O
 from oxpecker.il.analysis import InvalidProgram, analyse, verify
 from oxpecker.il.builder import Builder, BuilderError
-from oxpecker.il.environment import Builtins, Keys
+from oxpecker.il.environment import Builtins, Keys, Methods
 from oxpecker.il.lift import LiftOptions, lift
 from oxpecker.il.ops import ArrayElement, ArrayPattern, Binding, NamedVariableMode, ObjectPattern, ObjectProperty, PropertyTarget
 from oxpecker.il.options import GenOptions
@@ -119,6 +122,12 @@ EMITS = {
     "catch_forms": (O.BeginCatch,),
     "dynamic_name_call": (O.CreateNamedVariable,),
     "for_of_pattern_loop": (O.BeginForEachLoop,),
+    "big_literal": (O.CreateArray, O.BeginObjectLiteral),
+    "loose_equality": (O.Compare,),
+    "array_like_method": (O.CallMethod,),
+    "typed_array_copy": (O.CallMethod,),
+    "regexp_legacy_text": (O.Construct, O.CallMethod),
+    "regexp_own_exec": (O.LoadRegExp, O.SetProperty, O.CallMethod),
 }
 
 
@@ -140,6 +149,64 @@ def test_the_catch_generator_draws_every_form_and_the_loop_both_patterns():
                 forms["for-of " + type(i.op.pattern).__name__] += 1
     for form in ("unbound", "ObjectPattern", "ArrayPattern", "for-of ObjectPattern", "for-of ArrayPattern"):
         assert forms[form] >= 10, forms
+
+
+def test_a_big_literal_has_more_than_ten_members_and_is_mostly_in_a_function():
+    arrays = objects = in_function = 0
+    for seed in range(60):
+        emitted = run_generator("big_literal", seed).emitted
+        big_array = any(isinstance(i.op, O.CreateArray) and len(i.inputs) > 10 for i in emitted)
+        members = sum(isinstance(i.op, (O.ObjectLiteralAddProperty, O.ObjectLiteralAddElement)) for i in emitted)
+        assert big_array or members > 10, seed
+        arrays, objects = arrays + big_array, objects + (members > 10)
+        in_function += any(isinstance(i.op, O.BeginPlainFunction) for i in emitted)
+    assert arrays >= 15 and objects >= 15 and 30 <= in_function < 60, (arrays, objects, in_function)
+
+
+def test_the_proxy_handler_names_its_set_trap():
+    """The handler's key came from the registry by the trap's name in capitals, and SET there is the
+    constructor `Set`: no proxy the generator made had a `set` trap until 2026-12-30."""
+    with_set = 0
+    for seed in range(120):
+        js_text = run_generator("proxy_operations", seed).js
+        assert "Set: f" not in js_text, js_text
+        with_set += "set: f" in js_text
+    assert with_set >= 15, with_set
+
+
+def test_loose_equality_meets_text_null_and_bigint():
+    kinds: Counter[str] = Counter()
+    for seed in range(150):
+        emitted = run_generator("loose_equality", seed).emitted
+        compare = next(i for i in reversed(emitted) if isinstance(i.op, O.Compare))
+        assert compare.op.op in (O.Comparator.EQUAL, O.Comparator.NOT_EQUAL)
+        for v in compare.inputs:
+            kinds.update(type(i.op).__name__ for i in emitted if v in i.outputs)
+    for kind in ("LoadString", "LoadNull", "LoadUndefined", "LoadBoolean", "LoadBigInt", "CreateArray", "CallFunction"):
+        assert kinds[kind] >= 5, kinds
+
+
+def test_a_template_part_is_spelled_with_the_template_grammars_escapes():
+    from oxpecker.il.lift import spell_template_part as spell
+    bs = chr(92)
+    assert spell("a\tb") == "a" + bs + "tb" and spell("\r\n") == bs + "r\n"          # a raw carriage return would read as a newline
+    assert spell("\0") == bs + "0" and spell("\0" + "1") == bs + "x001"                # NUL before a digit is no `\0`
+    assert spell("\x01\x1f") == bs + "x01" + bs + "x1F" and spell("\xe9") == bs + "xE9"
+    assert spell("\u2028") == bs + "u2028" and spell(chr(0x1F600)) == bs + "u{1F600}"
+    assert spell("$") == "$" and spell("a${b") == "a" + bs + "${b" and spell("`" + bs) == bs + "`" + bs + bs
+    assert spell("'" + '"') == bs + "'" + bs + '"' and spell("l1\nl2") == "l1\nl2"
+
+
+@pytest.mark.slow
+def test_a_template_spelled_with_escapes_is_the_string_it_was_drawn_as(harness):
+    from oxpecker.il.environment import INTERESTING_STRINGS, TEMPLATE_TEXTS
+    b = Builder()
+    same = [b.declare(b.compare(b.create_template([text], []), b.load_string(text), O.Comparator.STRICT_EQUAL))
+            for text in TEMPLATE_TEXTS + INTERESTING_STRINGS]
+    b.call_method(b.create_array(same), Methods.ARRAY_JOIN, [])          # the program's completion value
+    out = harness.run(lift(b.finish(), LiftOptions(comments=False)), modes=("interpreted", "compiled"), wall_ms=5000)
+    for mode, result in out.results.items():
+        assert result.status == "ok" and "true,true" in result.value and "false" not in result.value, (mode, result.value)
 
 
 @pytest.mark.slow

@@ -1,43 +1,68 @@
 // [builtin_object_instance]
 var o1 = new Object();
-// [builtin_function]
-let f3 = parseFloat;
-__probe("step", f3, o1);
-// [super_property_assignment]
-var o8 = {
+// [boolean]
+let b5 = false;
+__probe("step", b5, o1);
+// [super_method_call]
+var o9 = {
     __proto__: o1,
     m() {
-        super[1] = false;
+        super.valueOf(parseFloat, this);
     },
 };
-let s9 = "m";
-let v10 = o8[s9]();
-__probe("step", v10, s9, o8, f3, o1);
-// [integer]
-var n11 = 0x20000000000000;
-__probe("step", n11, v10, s9, o8, f3, o1);
-// [number_computation]
-const o12 = Math;
-var n16 = 127 / 127;
-var n17 = +127;
-let n18 = o12.imul(1e-15, 127);
-var n19 = n16 % Object;
-__probe("step", n18, n17, n16, o12, n11, v10);
-// [reassignment]
-let v20 = v10;
-v20 = n17;
-__probe("step", v20, n19, n18, n17, n16, o12);
-// [array]
-var arr21 = [0o400000000000000000, 0o400000000000000000, v10, n16, false];
-function f22(p23, p24, [p25 = f3, p26] = arr21) {
-    const arr27 = [...arr21, n11];
-    var arr28 = arr27;
-    var n31 = 0;
-    return n19;
+const v11 = o9["m"]();
+__probe("step", v11, o9, b5, o1);
+// [for_in_loop]
+for (let i12 in o9) {
+    var o16 = {
+        x: v11,
+        b() {
+            var n15 = 4096;
+            o1[v11] = 2.2250738585072014e-308;
+            return i12;
+        },
+    };
+    var o18 = {
+        __proto__: o1,
+        m() {
+            super.foo += 2.2250738585072014e-308;
+        },
+    };
+    const v20 = o18["m"]();
 }
-for (let i32 = 0; i32 < 10; i32++) {
-    if (i32 == 3) {
+__probe("step", v11, o9, b5, o1);
+// [update]
+let v21 = 0o400000000000000000;
+v21 &&= v21;
+__probe("step", v21, v11, o9, b5, o1);
+// [regexp_tree]
+let o22 = /(?:(?<=^\t|(?:)\u{10FFFF}))/su;
+// [string_split]
+let arr24 = ("-0\n").split(o22);
+var arr25 = arr24;
+__probe("step", arr25, arr24, o22, v21, v11, o9);
+// [prototype_overwrite]
+const o27 = new Object();
+let f28 = Object;
+var o29 = f28.setPrototypeOf(o9, o27);
+__probe("step", f28, o27, arr25, arr24, o22, v21);
+// [prototype_access]
+const v30 = o29.__proto__;
+__probe("step", v30, o29, f28, o27, arr25, arr24);
+// [regexp_exec]
+var b33 = o22.test("");
+__probe("step", b33, v30, o29, f28, o27, arr25);
+function f34(p35, p36) {
+    v21 = b5;
+    delete arr25[o27];
+    b5 & o1;
+    let n39 = 0;
+    var n40 = n39;
+    return 0o400000000000000000;
+}
+for (let i41 = 0; i41 < 10; i41++) {
+    if (i41 == 6) {
     }
-    const n37 = f22(arr21, s9, arr21);
+    f34("m", "-0\n");
 }
-__probe("end", f22, arr21, v20, n19, n18, n17);
+__probe("end", f34, b33, v30, o29, f28, o27);

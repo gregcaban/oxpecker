@@ -3,62 +3,59 @@ var f1 = Array;
 var arr2 = new f1(8);
 let f4 = WeakMap;
 var o5 = new f4();
-__probe("step", o5, f4, arr2, f1);
-// [trivial_function]
-var f7 = function () {
-    return 8;
-};
-__probe("step", f7, o5, f4, arr2, f1);
-// [binary]
-let v8 = 8 || arr2;
-__probe("step", v8, f7, o5, f4, arr2, f1);
-// [reassignment]
-var n9 = f4 ^ f7;
-f7 = f4;
-__probe("step", n9, v8, f7, o5, f4, arr2);
-// [array]
-var arr10 = [f4, 10n];
-// [builtin_object_instance]
-var arr11 = [arr10];
-const f13 = Array;
-var arr14 = new f13(2);
-// [for_of_pattern_loop]
-for (let [i15 = arr10, {prototype: i16, 1: i17 = v8, 0: i18 = o5} = arr14, i19] of arr11) {
-    const o21 = /\u017F{2,}/u;
+// [array_holes]
+var arr6 = [, , , f4, 8];
+var v7 = arr6;
+__probe("step", v7, arr6, o5, f4, arr2, f1);
+// [typed_array]
+var arr8 = f1(o5, f4, arr6);
+var o11 = new Uint16Array(26);
+__probe("step", o11, arr8, v7, arr6, o5, f4);
+// [constructor_call]
+const o12 = new f4(o5, 26, o11);
+__probe("step", o12, o11, arr8, v7, arr6, o5);
+// [date_from_parts]
+const n14 = 99;
+let n15 = 5;
+var n16 = 1;
+const n17 = 999;
+var o20 = new Date(n14, n15, n16, n17, 1000, 59);
+const o21 = o20;
+// [date_fields]
+const n22 = o21.getUTCDay();
+const n23 = n22;
+__probe("step", n23, n22, o21, o20, n17, n16);
+var arr24 = [-4, 1, -7, 3, 1, 9007199254740991, 255, 255];
+function f25(p26, {message: p27 = 1000}) {
+    [1000000000000.0, 2.0, 4503599627370496.0, 1000.0, 1000000000.0, 9007199254740992.0, 4503599627370496.0, 0.0, 0.1, 1.0];
+    throw o20;
+    const arr29 = new f1();
+    return p27;
 }
-__probe("step", arr14, f13, arr11, arr10, n9, v8);
-// [array]
-let arr22 = [f13, arr14, 8, v8, 8];
-__probe("step", arr22, arr14, f13, arr11, arr10, n9);
-// [string]
-var s23 = "-0";
-__probe("step", s23, arr22, arr14, f13, arr11, arr10);
-function f24(p25, p26) {
-    const arr27 = new f1();
-    return p26;
+for (let i30 = 0; i30 < 10; i30++) {
+    f25(v7, arr2);
 }
-for (let i28 = 0; i28 < 10; i28++) {
-    f24(arr10, arr10);
-}
-__probe("warm", f24, s23, arr22, arr14, f13, arr11);
+__probe("warm", f25, arr24, n23, n22, o21, o20);
 // [property_update]
-arr22.length &= 2;
-__probe("step", f24, s23, arr22, arr14, f13, arr11);
+arr24.length &= n23;
+__probe("step", f25, arr24, n23, n22, o21, o20);
 // [computed_property_update]
-arr14[undefined] |= 8;
-__probe("step", f24, s23, arr22, arr14, f13, arr11);
+o20[Uint16Array] |= n14;
+__probe("step", f25, arr24, n23, n22, o21, o20);
 // [reassignment]
-f7 = n9;
-__probe("step", f24, s23, arr22, arr14, f13, arr11);
+v7 = Date;
+__probe("step", f25, arr24, n23, n22, o21, o20);
+// [integer]
+const n33 = 0b110111101;
+__probe("step", n33, f25, arr24, n23, n22, o21);
 // [super_property_update]
-var o33 = {
-    __proto__: arr2,
+var o35 = {
+    __proto__: o5,
     m() {
-        super.__proto__ ??= 0b110111101;
+        super.__proto__ ??= n23;
     },
 };
-var s34 = "m";
-o33[s34]();
-__probe("step", s34, o33, f24, s23, arr22, arr14);
-const arr36 = f24(arr14, arr10);
-__probe("changed", arr36, s34, o33, f24, s23, arr22);
+const v37 = o35["m"]();
+__probe("step", v37, o35, n33, f25, arr24, n23);
+const v38 = f25(arr8, o5);
+__probe("changed", v38, v37, o35, n33, f25, arr24);

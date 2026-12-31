@@ -1,78 +1,104 @@
 // [symbol]
-var f0 = Symbol;
+const s1 = "length";
 // [array]
-f0("length");
+Symbol(s1);
 var arr3 = [];
 // [builtin_object_instance]
-const o6 = new Date();
-// [integer]
-const n7 = 934;
-__probe("step", n7, o6, arr3, f0);
+var o6 = new Date();
+__probe("step", o6, arr3, s1);
 // [unary]
-let n8 = n7;
-var n9 = n8--;
-__probe("step", n9, n8, n7, o6, arr3, f0);
-// [regexp_exec]
-var o11 = /(?<=\S|(?!\u0130\s.(?!\wb)|\S|\S+\S(?!(?:)|\w(?:).\$)1))|a{2,}[^\u0000-\u007F\-[\d]\u2028[\s$\D\S]|[\uD800-\uDFFF\-K\D]/gi;
-let s12 = "\nK0K ";
-const v13 = o11.exec(s12);
-var v14 = v13;
-var v15 = v14?.length;
-var v16 = v15;
-let v17 = v14?.index;
-var v18 = v17;
-const v19 = v14?.groups;
-var v21 = v19?.g1;
-__probe("step", v21, v19, v18, v17, v16, v15);
-function f22(p23 = "length", p24, {message: p25, f: p26} = arr3, p27) {
-    let n28 = 130627.87637289478;
-    var o29 = arguments;
-    arguments[2] = p27;
-    var v31 = arguments[2];
-    var v32 = v31;
-    var o34 = {
-        __proto__: arr3,
-        m() {
-            super.next ||= v17;
+let n8 = 934;
+const n9 = n8--;
+__probe("step", n9, n8, o6, arr3, s1);
+// [symbol]
+const f10 = Symbol;
+const v11 = f10.Iterator;
+__probe("step", v11, f10, n9, n8, o6, arr3);
+// [regexp_legacy_text]
+var s12 = "x*?y+?";
+try {
+    let f15 = RegExp;
+    const o16 = new f15(s12, "iu");
+    var o17 = o16;
+    var v19 = o17.exec("(a)\\2");
+    let v20 = o17.source;
+    var v21 = v20;
+} catch (e22) {
+    __probe("catch", e22, s12, v11, f10, n9, n8);
+}
+__probe("step", s12, v11, f10, n9, n8, o6);
+// [update]
+n8 |= 9007199254740991;
+__probe("step", s12, v11, f10, n9, n8, o6);
+// [property_retrieval]
+const v23 = o6[0];
+__probe("step", v23, s12, v11, f10, n9, n8);
+// [trivial_function]
+var f25 = function () {
+    return 934;
+};
+__probe("step", f25, v23, s12, v11, f10, n9);
+function f26(p27, p28 = arr3, p29) {
+    const o30 = Math;
+    let n31 = 0;
+    var n32 = 2.2250738585072014e-308;
+    var n33 = "iu" - n32;
+    var n34 = o30.max(n33, n31);
+    let n35 = +n33;
+    n31 * n31;
+    var n37 = o30.trunc(n34);
+    var o39 = new Map();
+    var o52 = {
+        n: f10,
+        c: n37,
+        __proto__: o30,
+        9: n33,
+        set f(p41) {
+            var o43 = { value: s12 };
+            let o44 = Reflect;
+            let b47 = o44.defineProperty(arguments, "1", o43);
+            var v48 = arguments[1];
+            let v49 = v48;
+        },
+        set foo(p51) {
         },
     };
-    o34["m"]();
-    var n38 = 0x30b;
-    n8 & 9007199254740991;
-    let o40 = Math;
-    o40.floor(1000000000000.0);
-    var n44 = 1000000000000.0 + 0o32644;
-    var n45 = o40.max(7, n44);
-    0o32644 % n44;
-    return p23;
+    p28[s1];
+    -1000000000000.0;
+    const o56 = Math;
+    let n57 = 10;
+    let n58 = 64;
+    !n58;
+    var n61 = n57 >> n58;
+    [65536];
+    const o63 = Math;
+    var n64 = 1;
+    const b65 = !0.1;
+    var b66 = !n64;
+    return 0.1;
 }
-for (let i47 = 0; i47 < 100; i47++) {
-    f22("length", arr3, arr3, Date);
+for (let i67 = 0; i67 < 10; i67++) {
+    f26(751671.2127682519, arr3, Symbol);
 }
-__probe("warm", f22, v21, v19, v18, v17, v16);
-// [typed_array]
-const n51 = 50;
-let o52 = new Float32Array(n51);
-__probe("step", o52, n51, f22, v21, v19, v18);
-// [property_retrieval]
-let n53 = arr3.length;
-__probe("step", n53, o52, n51, f22, v21, v19);
-// [callsite_relink]
-var f54 = function (p55, p56) {
-    return p55 / p56;
-};
-var arr58 = [];
-var arr59 = arr58;
-for (let i60 = 0; i60 < 3; i60++) {
-    const n63 = arr59.push(f54(arr58, i60));
-}
-// [bigint]
-var big64 = 1024n;
-// [callsite_relink]
-const n65 = 256;
-var v66 = f54(big64, n65);
-arr59.push(v66);
-arr59.push(f54(arr58, big64));
-__probe("step", v66, n65, big64, arr59, arr58, f54);
-let s70 = f22(s12, v15, arr59, Float32Array);
-__probe("changed", s70, v66, n65, big64, arr59, arr58);
+__probe("warm", f26, f25, v23, s12, v11, f10);
+// [computed_property_assignment]
+o6[s12] = 9007199254740991;
+__probe("step", f26, f25, v23, s12, v11, f10);
+// [number_computation]
+let n72 = 1000;
+var n73 = 934 >> 934;
+const n74 = 1073741824 / n73;
+const n75 = Math.round(n73);
+var n76 = Math.floor(n74);
+const n77 = +1073741824;
+let n78 = n76 + n75;
+__probe("step", n78, n77, n76, n75, n74, n73);
+// [int_array]
+o6.getMilliseconds();
+const arr80 = [4294967295, -8, 5, 3, 9];
+__probe("step", arr80, n78, n77, n76, n75, n74);
+// [binary]
+const v82 = "(a)\\2" && Date;
+__probe("step", v82, arr80, n78, n77, n76, n75);
+const n83 = f26(Symbol, v23, f10);
+__probe("changed", n83, v82, arr80, n78, n77, n76);

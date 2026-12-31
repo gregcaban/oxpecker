@@ -70,6 +70,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator`; through a `yield*`, an `InternalError` no `catch` sees | compiled |
 | 5.15 Numeric keys in object patterns | a fractional or large key is cut to an int; a numeric key is not left out of the rest element (master). No reproducer file: the modes agree | neither |
 | 5.16 The second interpreter (`master`) | an integer literal is a `Double` at the Java boundary; the stack-depth limit is not kept | the other two modes (Java types: neither, by 3.6) |
+| 5.17 Proxies, every mode | a prototype cycle made through a proxy is not refused and the next lookup hangs; on master a `set` trap that forwards with the receiver recurses until the stack is gone. No reproducer file: the modes agree | neither |
 | 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype, a Symbol as the computed key of an object pattern with a rest element | compiled; interpreted; neither; neither; compiled |
 
 ## 3. Compiled mode's integer typing
@@ -990,6 +991,29 @@ Two crashes both older modes share (spread in a call, a nested array comprehensi
 crash in the second interpreter as well, and their signature now says all three differ, the
 exception's message being each mode's own. The other 45 behave as before. The second
 interpreter's `Double` for an integer literal is as it was.
+
+### 5.17 Proxies: a prototype cycle and a `set` trap that never returns (every mode)
+
+Two findings with no file under `tests/regressions/`, because every mode does the same and
+engine262 does otherwise. Both were met on 2026-12-30 by the proxy generator alone, the day
+its handler first had a `set` trap (it had been written under the key `Set`) and its
+operations a `Reflect.setPrototypeOf`; each was then written by hand in the variants below
+to see what it needs, and judged.
+
+| program | Rhino, every mode | engine262 | targets |
+|---|---|---|---|
+| `var t = {}; var p = new Proxy(t, {}); Reflect.setPrototypeOf(p, t); t.x;` | the read never returns (the watchdog ends it) | `false` from `setPrototypeOf`, then `undefined` | 1.9.2 and master |
+| the same with `Object.setPrototypeOf(p, t)` | the same | a TypeError | 1.9.2 and master |
+| `var p = new Proxy({}, { set: function (a, k, v, r) { return Reflect.set(a, k, v, r); } }); p.x = 1;` | the trap is called again from `Reflect.set` until the stack is gone | the target has `x` | master `a2b607f3c5` (1.9.2 sets `x`) |
+
+Without the proxy the cycle is refused: `Reflect.setPrototypeOf(o, o)` answers `false`,
+`Object.setPrototypeOf(o, o)` throws, and so does a cycle of two objects. The check walks the
+prototype chain of the object it is given, which is the proxy, and the proxy forwards the
+write to its target without one, so the target becomes its own prototype and a lookup of a
+name it does not have goes round. The third is new since 1.9.2: `Reflect.set` with the proxy
+as receiver writes through the receiver, whose `set` trap is where it came from. The
+generator avoids both (a new object or null as the prototype; the receiver left out of the
+forwarding call most of the time), because a program that hangs costs the loop three seconds.
 
 ## 6. Where the findings came from, and what is left unsorted
 

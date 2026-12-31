@@ -705,6 +705,13 @@ ENCODED_TEXTS = ("a b", "%41%62", "%E4%B8%AD", "%F0%9F%98%80", "ü/?:@&=+$,#", "
 NUMBER_TEXTS = ("0x1F", " 12px", "1e3", "-0", "Infinity", "-Infinity", ".5", "5.", "0b101", "0o17", "1_000", "0.0000001",
                 "123456789012345678901234567890", "+.e1", "1e-7", "  \n42  ", "0x", "1e", "९", "1,5", "0X1f", "-0x10", "1e400",
                 "4.9e-324", "9007199254740993", "", " ", "infinity", "+1", "1.7976931348623159e308", "0.1e-1", "Zz")
+# Pattern text for `new RegExp(text)` that the pattern tree (il/regexp.py) does not draw: the legacy grammar's
+# octal escapes and backreferences past the last group, control and hex escapes, `\k` with and without a named
+# group, braces that are not a quantifier. Valid or not depends on the `u` flag. Data for string literals.
+LEGACY_REGEXP_TEXTS = ('\\1(a)', '(a)\\2', '\\8', '\\101', '\\0', '\\00', '\\012', '\\377', '\\400', '[\\1]', '[\\b]', '\\c', '\\cA', '\\c1', '[\\cA-\\cZ]', '\\k<a>', '(?<a>.)\\k<a>', '(?<a>x)|(?<b>y)', '\\x41', '\\x4', '\\u0041', '\\u{1F600}', '\\u{41}', '(?<=\\1(a))b', '(?<!a)b+', '[\\d-x]', '[\\w\\s]+', '\\p{L}+', '\\P{Lu}', 'a{,2}', 'a{2', 'x*?y+?', '(?:a|b){2,3}?', '\\/', '[^]', '[]', '\\-', '(a)|\\1b')
+# Text for template literals, which the lifter spells with the escapes of the template grammar
+# (lift.spell_template_part): control characters, a dollar that opens nothing, astral and Latin-1 characters.
+TEMPLATE_TEXTS = ('a\tb', '\x00', '\x01\x1f', '\u2028', '$', '$$', '{', 'a$b', '\r\n', '\x0b\x0c\x08', '\U0001f600', '\xe9', 'x\x001', '\'"', 'l1\nl2', '}')
 NORMAL_FORMS = ("NFC", "NFD", "NFKC", "NFKD", "nfc", "")
 TEXTS = ("abc", "Hello, World", "  padded \t", "é́ﬃÅ", "😀a😀", "\ud83d", "a\ud800b", "İstanbul ǅ ß", "aXbXc", "x", "",
          "0123456789", "line1\nline2", "тест", "a-b_c d")

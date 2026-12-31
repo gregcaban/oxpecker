@@ -10,7 +10,7 @@ from __future__ import annotations
 from hypothesis import strategies as st
 
 from ..builder import Builder
-from ..environment import INTERESTING_FLOATS, INTERESTING_INTEGERS, INTERESTING_STRINGS, JS_TYPE_NAMES, Builtins, Methods
+from ..environment import INTERESTING_FLOATS, INTERESTING_INTEGERS, INTERESTING_STRINGS, JS_TYPE_NAMES, NUMBER_TEXTS, TEMPLATE_TEXTS, Builtins, Methods
 from ..ops import LOGICAL, BinaryOperator, Comparator, Radix, UnaryOperator
 from ..program import Var
 from ..strategies import assignable, generator, maybe, operand, pick, poisons_arithmetic, variable
@@ -173,13 +173,13 @@ def int32_coerce(draw, b: Builder) -> Var:
     return b.binary(x, b.load_int(k, radix), op)
 
 
-@generator("template_string", family="operations", weight=1, produces=STRING, source="CodeGenerators.swift:1615")
+@generator("template_string", family="operations", weight=3, produces=STRING, source="CodeGenerators.swift:1615")
 @st.composite
 def template_string(draw, b: Builder) -> Var:
     """A template literal interpolating visible values between drawn string parts (a Symbol
     cannot be converted to a string: an arithmetic operand instead)."""
     values = draw(st.lists(operand(b), max_size=3))
-    parts = [draw(st.sampled_from(INTERESTING_STRINGS)) for _ in range(len(values) + 1)]
+    parts = [draw(st.sampled_from(INTERESTING_STRINGS + TEMPLATE_TEXTS)) for _ in range(len(values) + 1)]
     return b.create_template(parts, values)
 
 
@@ -219,3 +219,34 @@ def number_to_string(draw, b: Builder, n: Var) -> Var:
     if kind == 2:
         return b.call_method(n, Methods.NUMBER_TO_FIXED, [b.load_int(draw(st.integers(0, 20)))])
     return b.call_method(n, Methods.NUMBER_TO_PRECISION, [b.load_int(draw(st.integers(1, 21)))])
+
+
+@generator("loose_equality", family="operations", weight=5)
+@st.composite
+def loose_equality(draw, b: Builder) -> Var:
+    """`x == y` or `x != y` with operands of chosen kinds, so that each pair of types of the
+    abstract comparison is met: text that reads as a number or does not, null and undefined, a
+    boolean, a BigInt, a number, an array of one value (compared through its text), a wrapper
+    object (`Object(v)`), and whatever is visible. Two operands drawn from all visible values are
+    two numbers most of the time."""
+    def side() -> Var:
+        kind = draw(st.integers(0, 8))
+        if kind == 0:
+            return b.load_string(draw(st.sampled_from(NUMBER_TEXTS)))
+        if kind == 1:
+            return b.load_null() if draw(st.booleans()) else b.load_undefined()
+        if kind == 2:
+            return b.load_bool(draw(st.booleans()))
+        if kind == 3:
+            return b.load_bigint(draw(st.sampled_from((0, 1, 2, 31, 2 ** 53, 2 ** 64))))
+        if kind == 4:
+            return b.load_int(draw(st.sampled_from((0, 1, 2, 31, 2 ** 53)))) if draw(st.booleans()) else b.load_float(
+                draw(st.sampled_from(INTERESTING_FLOATS)))
+        if kind == 5:
+            return b.create_array([draw(variable(b))] if draw(maybe(0.8)) else [])
+        if kind == 6:
+            return b.call_function(b.builtin(Builtins.OBJECT), [draw(variable(b))])
+        return draw(variable(b))
+
+    x, y = side(), side()
+    return b.declare(b.compare(x, y, Comparator.EQUAL if draw(maybe(0.7)) else Comparator.NOT_EQUAL))

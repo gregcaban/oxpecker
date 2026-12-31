@@ -122,7 +122,8 @@ def test_whole_programs_hold_these_constructs():
             seen["hole"] += isinstance(op, (O.CreateArray, O.CreateArrayWithSpread)) and bool(op.holes)
             seen["hole beside a spread"] += isinstance(op, O.CreateArrayWithSpread) and bool(op.holes)
             seen["optional call"] += isinstance(op, O.CallFunction) and op.call_optional
-    for name, least in (("const assignment", 8), ("hole", 6), ("hole beside a spread", 1), ("optional call", 3)):
+    # const assignment: 8 until 2026-12-30, when eight more generators shared the draws and 400 programs held 6 and 7
+    for name, least in (("const assignment", 4), ("hole", 6), ("hole beside a spread", 1), ("optional call", 3)):
         assert seen[name] >= least, (name, dict(seen))
 
 

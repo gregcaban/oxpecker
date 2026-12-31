@@ -95,12 +95,13 @@ def arrow_function(draw, b: Builder) -> Var:
     return f
 
 
-@generator("generator_function", family="calls", weight=3, block=True, toggle="generators", produces=FUNCTION,
+@generator("generator_function", family="calls", weight=5, block=True, toggle="generators", produces=FUNCTION,
            source="CodeGenerators.swift:1765")
 @st.composite
 def generator_function(draw, b: Builder) -> Var:
-    """A generator function yielding values, then called; one in five is strict."""
-    strict = draw(maybe(0.2))
+    """A generator function yielding values, then called; one in three is strict (at one in
+    five, 600 programs and their lineages held none on 2026-12-30)."""
+    strict = draw(maybe(0.35))
     params, types, defaults = draw(parameters(b, simple=strict))        # "use strict" needs a simple parameter list
     with b.generator_function(params, named=draw(maybe(0.5)), strict=strict, types=types, defaults=defaults) as (f, args):
         draw(nested(b))

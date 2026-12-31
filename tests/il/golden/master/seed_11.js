@@ -1,55 +1,38 @@
-// [bigint]
-const big1 = 1024n;
+// [builtin_function]
+var f0 = Boolean;
 // [null]
 const v2 = null;
-// [integer]
-let n3 = 0b1101100011001000;
-// [builtin_function]
-const f4 = parseInt;
 // [trivial_function]
 var f5 = function () {
-    return f4;
+    return parseInt;
 };
-__probe("step", f5, f4, n3, v2, big1);
+__probe("step", f5, v2, f0);
 // [switch]
-switch (v2) {
-    case f4:
+switch (parseInt) {
+    case 1024n:
+        var o9 = new WeakMap();
+        var o12 = new Proxy(o9, { Set: WeakMap, preventExtensions: WeakMap });
+        var v13 = o12[Proxy];
+        break;
+    case parseInt:
+        break;
+        break;
 }
-__probe("step", f5, f4, n3, v2, big1);
-var arr7 = [n3];
-function f8(p9, p10) {
-    if (f4 === p10) {
-    } else {
-        var o22 = {
-            __proto__: p10,
-            d(p16, p17) {
-                var b21 = typeof v2 === "boolean";
-                return n3;
-            },
-        };
-        var f23 = function () {
-            return big1;
-        };
+__probe("step", f5, v2, f0);
+function f14(p15, p16, p17) {
+    var o19 = new Date();
+    o19[p17] *= 0b1101100011001000;
+    const n20 = 0;
+    var n21 = n20;
+    return 1024n;
+}
+for (let i22 = 0; i22 < 100; i22++) {
+    var n24 = 10;
+    let b25 = i22 == n24;
+    if (b25) {
+        break;
     }
-    var n26 = 0;
-    return f5;
+    var s27 = "-0";
+    f14(f14, s27, s27);
 }
-for (let i27 = 0; i27 < 10; i27++) {
-    const n29 = 7;
-    if (i27 == n29) {
-        arr7[-2];
-        const n34 = 2147483648;
-        let n36 = 65536 >> 65536;
-        var n37 = Math.pow(n36, n34);
-        var n38 = Math.pow(n37, 65536);
-        let b39 = !n38;
-        Math.imul(n38, Math.min(65536, n37));
-        !b39;
-        for (let i43 = 0; i43 < 76; i43++) {
-            Math[1];
-            f8 = f5;
-        }
-    }
-    let v46 = f8(big1, f4, n29);
-}
-__probe("end", f8, arr7, f5, f4, n3, v2);
+__probe("end", f14, f5, v2, f0);
