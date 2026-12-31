@@ -47,7 +47,7 @@ source .venv/bin/activate
 ```
 
 That jar runs the default Rhino target, 1.9.2. Other targets are named in `rhino-targets.toml`
-(`master` and `master-next`, upstream at two pinned commits; the second also runs Rhino's second
+(`master`, upstream at a pinned commit, which also runs Rhino's second
 interpreter as a third mode, see [Configuring a run](#configuring-a-run)); `oxpecker build-harness master` builds Rhino and its harness, and
 `OXPECKER_RHINO=master` runs anything against it (`OXPECKER_RHINO=master pytest`,
 `OXPECKER_RHINO=master scripts/campaign.sh start ...`). `oxpecker xver FILES` compares the verdicts
@@ -149,8 +149,7 @@ engine262 is installed, and for a campaign the script that launches it. Nothing 
 | target | Rhino | modes compared |
 |---|---|---|
 | `1.9.2` (default) | the release, from Maven Central | `interpreted`, `compiled` |
-| `master` | upstream at a pinned commit (`4c3d79b`, 2026-11-08) | `interpreted`, `compiled` |
-| `master-next` | upstream at a later pinned commit (`d98cf9da4e`, 2026-12-21) | `interpreted`, `compiled`, `interpreted-v2` |
+| `master` | upstream at a pinned commit (`a2b607f3c5`, 2026-12-29) | `interpreted`, `compiled`, `interpreted-v2` |
 
 `interpreted` is Rhino's original interpreter, `compiled` its bytecode compiler, and
 `interpreted-v2` the second interpreter upstream added in December 2026. The modes are the
@@ -196,7 +195,7 @@ FILE...` does by hand.
 
 | command | what it runs |
 |---|---|
-| `scripts/campaign.sh long NAME [HOURS]` | the standard long run: one hour unless told, target `master-next` (three modes) unless `OXPECKER_RHINO` names another, an empty corpus, `--workers 5 --seed 11 --class-compiler 4`, the judge when installed, no baseline |
+| `scripts/campaign.sh long NAME [HOURS]` | the standard long run: one hour unless told, target `master` (three modes) unless `OXPECKER_RHINO` names another, an empty corpus, `--workers 5 --seed 11 --class-compiler 4`, the judge when installed, no baseline |
 | `scripts/campaign.sh start NAME HOURS [--fresh] [fuzz flags]` | the loop with its defaults and whatever flags are given, on the current target, seeded with the previous campaign's corpus minimised unless `--fresh` |
 | `scripts/campaign.sh status NAME`, `stop`, `extract`, `reduce` | progress and coverage, stopping, findings as files, replay and `oxpecker shrink` |
 
@@ -208,8 +207,7 @@ from upstream's.
 
 `scripts/nightly.sh` is a ten-minute `oxpecker fuzz` with the defaults on the default target,
 beside the regression tests and the corpus replays. CI runs no campaign: it runs the test suite
-on `1.9.2` with engine262 installed, and on `master` and `master-next` without it, neither of
-the last two blocking a merge.
+on `1.9.2` with engine262 installed, and on `master` without it, which does not block a merge.
 
 ## The IL underneath
 

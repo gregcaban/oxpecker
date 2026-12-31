@@ -124,5 +124,5 @@ def test_a_slow_interpreter_is_alone_though_the_other_two_differ_in_a_java_type(
 
 
 def test_the_modes_of_a_target_come_from_the_registry():
-    assert targets.modes("master") == targets.modes("1.9.2") == ("interpreted", "compiled")
-    assert targets.modes("master-next") == ("interpreted", "compiled", V2)
+    assert targets.modes("1.9.2") == ("interpreted", "compiled")
+    assert targets.modes("master") == ("interpreted", "compiled", V2)

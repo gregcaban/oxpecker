@@ -1,4 +1,5 @@
-// oxpecker-expect[master-next]: equal
+// oxpecker-expect[master]: equal
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream, the three modes agree; the file stays for the Rhino named below.
 // Rhino b95f75d: when a Proxy's "getOwnPropertyDescriptor" trap explicitly returns `undefined`
 // and the target does not have the property either, NativeProxy.getOwnPropertyDescriptor calls
 // `target.getOwnPropertyDescriptor(cx, name)`, which returns plain Java `null` (not

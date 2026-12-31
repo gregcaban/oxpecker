@@ -1,3 +1,5 @@
+// oxpecker-expect[master]: equal
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream, the three modes agree; the file stays for the Rhino named below.
 // Rhino 1.9.2 and master 4c3d79b, compiled mode: an object-literal method that refers to
 // `super` inside a `catch` clause crashes at the super reference with
 // java.lang.ClassCastException ("NativeWith cannot be cast to NativeCall" on 1.9.2,

@@ -278,7 +278,7 @@ bounds the whole lineage (G49). Mutators are drawn by weight (G50) and each roun
 and rejections are summed per mutator into the run summary (G51). `LineageCache` keeps the lineages behind corpus entries for that, by
 entry id, replaying an entry loaded from disk on first use. `fuzz(corpus_dir=,
 ...)` is the loop: a fresh lineage with `p_new`, otherwise a corpus entry extended; the program
-runs in the target's modes (two, or three on `master-next`) through `harness_runner` (any `Runner` will do: the tests use a fake
+runs in the target's modes (two, or three on `master`) through `harness_runner` (any `Runner` will do: the tests use a fake
 one with planted probes and a planted bug); new probes add the entry to `corpus.jsonl` (with
 `compact_budget`, shrunk first while it still reaches the probes a re-run reached); a hard
 verdict with an unknown signature is shrunk by `Shrinker` (G36) and recorded with
@@ -312,10 +312,12 @@ enum values (operators, flag sets) are left out: a zero there is sampling. A new
 or field with no generator fails this test, which is the point.
 
 Modes and targets. A target in `rhino-targets.toml` may list `modes` (`targets.modes()`): what a
-client runs unless told, and the default of the CLI's `--modes`. `master-next` lists three, the
+client runs unless told, and the default of the CLI's `--modes`. `master` lists three, the
 interpreter, the compiler and `interpreted-v2`, Rhino's second interpreter; every other target
 runs the first two. `expect-as = "master"` gives a target another's `oxpecker-expect[...]`
-headers where a regression has none of its own. The harness selects the evaluation method by
+headers where a regression has none of its own: no checked-in target has the key, and a
+commit the pin is about to move to is built as a target with it first (the comment in
+`rhino-targets.toml`). The harness selects the evaluation method by
 name (`RhinoCompat.select`), reports the one a script really came from (`Outcome.evaluator`:
 `Interpreter`, `InterpreterV2`, `Compiler`), and answers a mode its Rhino does not have with
 `unsupported`, reason `evaluator`. With three modes `compare_run` says which stands alone at

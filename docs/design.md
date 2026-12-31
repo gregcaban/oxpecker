@@ -27,7 +27,7 @@ master), 6 only on master, and 3 differently on each.
 
 | brief | as built | why |
 |---|---|---|
-| three modes incl. `debugger` in every run | interpreted + compiled; `debugger` available via `--modes`; since 2026-12-22 a target can list its modes, and `master-next` adds `interpreted-v2`, Rhino's second interpreter (README, "Configuring a run") | user decision; triage only |
+| three modes incl. `debugger` in every run | interpreted + compiled; `debugger` available via `--modes`; since 2026-12-22 a target can list its modes, and `master` adds `interpreted-v2`, Rhino's second interpreter (README, "Configuring a run") | user decision; triage only |
 | Java interop out of scope for v1 | in: `J` host object (`JavaProbe`), `java-interop` generators, Java leaf types recorded everywhere | this is where embedders see numeric divergences |
 | continuations out of scope | in: `__pause()` host function, `continuations` toggle | interpreter-only feature = mode difference |
 | Java-type differences folded into "soft" | own verdict kind `java-types`, always reported, deduplicated, own property test | user: "don't discard it"; also: don't make it the only thing |
@@ -200,7 +200,7 @@ release breaks signatures again.
 `oxpecker xver PATH...` runs files on every built target and prints each verdict and what changed
 against the first: `fixed on master`, `new on master`, `changed`. `--write-headers` adds the
 `oxpecker-expect[TARGET]` lines a reproducer needs after a deliberate bump of a pinned commit. The
-test suite runs the reproducers on every built target, and CI runs the whole suite on master and master-next as
+test suite runs the reproducers on every built target, and CI runs the whole suite on master as
 well, without blocking a merge.
 
 **The last release as an oracle** (`oxpecker/crossver.py`). `oxpecker fuzz --against 1.9.2`, under

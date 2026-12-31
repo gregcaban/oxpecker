@@ -1,5 +1,5 @@
-// oxpecker-expect[master-next]: java-types
-// oxpecker-expect[master]: equal
+// oxpecker-expect[master]: java-types
+// Rhino master a2b607f3c5 (2026-12-29): no difference but one of Java types (interpreted-v2 alone: trace[0] arg2 Integer vs Double).
 // Rhino 1.9.2: a generator function whose body declares a `let` inside a block that may or may
 // not run (an `if` with a non-constant condition, or a `while` body) and then yields after the
 // block fails to compile: the bytecode generator throws IllegalStateException "bad local

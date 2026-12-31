@@ -1,4 +1,5 @@
-// oxpecker-expect[master-next]: java-types
+// oxpecker-expect[master]: java-types
+// Rhino master a2b607f3c5 (2026-12-29): fixed upstream; what is left is a difference of Java types (value Double,Double vs Integer,Integer).
 // Rhino b95f75d: the short-circuit compound assignment operators (`&&=`, `||=`, `??=`) all
 // compile to invalid bytecode when the assignment target is a *computed element* access on a
 // local object (`obj[p] &&= value` etc., inside a function so the operand types are locals, not

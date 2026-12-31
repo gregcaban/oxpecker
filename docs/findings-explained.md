@@ -69,7 +69,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.12 Interpreted object spread of a number | `{ ...127 }` has the members of `java.lang.Integer` | compiled |
 | 5.13 Interpreted `return()` into a `finally` that yields | `TypeError: Yield from closing generator`; through a `yield*`, an `InternalError` no `catch` sees | compiled |
 | 5.15 Numeric keys in object patterns | a fractional or large key is cut to an int; a numeric key is not left out of the rest element (master). No reproducer file: the modes agree | neither |
-| 5.16 The second interpreter (`master-next`) | an integer literal is a `Double` at the Java boundary; the stack-depth limit is not kept | the other two modes (Java types: neither, by 3.6) |
+| 5.16 The second interpreter (`master`) | an integer literal is a `Double` at the Java boundary; the stack-depth limit is not kept | the other two modes (Java types: neither, by 3.6) |
 | 5.14 Master only | `this` undefined under `executeScriptWithContinuations`, compiled strictness not restored after a throw, a typed array from the array iterator prototype, the Java map iterator prototype, a Symbol as the computed key of an object pattern with a rest element | compiled; interpreted; neither; neither; compiled |
 
 ## 3. Compiled mode's integer typing
@@ -916,9 +916,10 @@ in a destructuring assignment; `0x10` and `1e3` are whole and read the right one
 numeric key is not added to the keys the rest element leaves out, as a name or a string key
 is, so the property that was taken out by name is in the rest object as well.
 
-### 5.16 The second interpreter (target `master-next`)
+### 5.16 The second interpreter (target `master`)
 
-Upstream has two interpreters since 2026-12-20. Target `master-next` (upstream `d98cf9da4e`)
+Upstream has two interpreters since 2026-12-20. Target `master` (upstream `a2b607f3c5` since
+2026-12-29; what follows was measured at `d98cf9da4e`, a target then called `master-next`)
 runs every program a third way, in mode `interpreted-v2`, and a finding says which of the
 three modes stands alone (`docs/implementation-generation-layer.md`). What the second
 interpreter did with the regressions, with 300 generated programs (seeds 1 to 300) and with a
@@ -970,6 +971,26 @@ with a Symbol key of 5.2), 2 went from a crash or a throw to a Java type differe
 `VerifyError` on `obj[p] &&= v` of 5.3, the Symbol computed key of 5.14), and a regexp literal
 in a class file no longer fails. The other 55 behave as on `master`.
 
+**`master` moved to upstream `a2b607f3c5` on 2026-12-29** and has the three modes; there is no
+target `master-next` any more. Wherever this document says "master" with a fault, it is the
+commit named there (`b95f75d` or `4c3d79b`), and the regression's header says what the
+current pin does. Against `4c3d79b`, of the 62 regressions (`oxpecker xver`, every change
+read): the seven above, and seven more since `d98cf9da4e`.
+
+- Fixed, the three modes agree: the extra Proxy `has` trap of 4.1, `super` in a catch clause
+  (5.8), `new Int16Array(4).set()` (5.5).
+- Fixed, with a difference of Java types left (3.6, or the second interpreter's `Double`):
+  the rest parameter of a direct-call target (5.10), `super` in a `with` or a `for (let ...)`
+  (5.8), strictness not restored after a throw (5.14).
+- Still wrong, another way: `super` in a block that declares `let` or `const` (5.8, the first
+  file). Compiled code no longer crashes; the read `super.a` gives `undefined` where both
+  interpreters give the prototype's value, and the write and the call agree.
+
+Two crashes both older modes share (spread in a call, a nested array comprehension) are a
+crash in the second interpreter as well, and their signature now says all three differ, the
+exception's message being each mode's own. The other 45 behave as before. The second
+interpreter's `Double` for an integer literal is as it was.
+
 ## 6. Where the findings came from, and what is left unsorted
 
 | source | findings |
@@ -992,7 +1013,7 @@ in a class file no longer fails. The other 55 behave as on `master`.
 | `oxpecker fuzz` on master, 27-minute campaigns with the new generators, 2026-12-04 and 07 | 5.5 `padStart`, 5.12; triaged later: 5.8 third form, 5.13 second form, 5.14 strictness and the Java map iterator prototype |
 | `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
 | `oxpecker gen --run` on master, 300 programs the day parameter patterns were first drawn, 2026-12-20 | 5.3 computed key with a rest element; 5.15, read off the parser while reducing it |
-| `oxpecker gen --run` and `oxpecker fuzz` on master-next with three modes, 2026-12-22 and 23 | 5.16: the second interpreter's `Double` for an integer literal, its stack depth; no hard verdict of its own |
+| `oxpecker gen --run` and `oxpecker fuzz` at upstream `d98cf9da4e` (then target `master-next`) with three modes, 2026-12-22 and 23 | 5.16: the second interpreter's `Double` for an integer literal, its stack depth; no hard verdict of its own |
 | `oxpecker fuzz`, the standard hour on upstream `d98cf9da4e` and on 1.9.2 with the census generators, 2026-12-29 | 5.3 array pattern with a default over a number; 5.5 the regexp, the array literal with empty slots and spreads, the Java list; 5.12 array spread of a number; 5.11 inside `Function(text)`. All five new files from the 1.9.2 hour; three of them also fail on upstream |
 | `oxpecker fuzz` on master, 27-minute campaigns with parameter patterns and the compiled-code constructs, 2026-12-21 | 5.14 Symbol computed key with a rest element. The other signatures are not triaged: 36 of the 71 hard records of the first and 67 of the 102 of the second are the crash of 5.3's last row, one signature per generated method name |
 

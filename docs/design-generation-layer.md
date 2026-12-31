@@ -1733,9 +1733,11 @@ reach. Not read: the records over 25 lines that did not match a family by signat
 ## 27. Open items
 
 - The second interpreter was run for 27 minutes once and for an hour once. Its two differences (5.16) are not read
-  in Rhino's source. `master-next` is pinned at `d98cf9da4e`; move it with
-  `oxpecker xver --targets OLD,NEW tests/regressions` each time, while upstream changes that code.
-- The Java-type log on `master-next` is 496 signatures for one cause; a signature that named
+  in Rhino's source. `master` is pinned at `a2b607f3c5` since 2026-12-29 (the target
+  `master-next` of the measurements above was `d98cf9da4e` and is gone); move it with
+  `oxpecker xver --targets master,NEW tests/regressions` each time, NEW a target of its own
+  first, while upstream changes that code.
+- The Java-type log with three modes is 496 signatures for one cause; a signature that named
   which mode gives which type, and not the whole list of types, would make it a handful.
 - With a JVM per mode, a program that prints a Java object's members in Rhino's order can
   differ between the JVMs and not the modes. Re-running a finding in one JVM before it is
