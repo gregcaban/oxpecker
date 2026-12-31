@@ -1758,6 +1758,61 @@ run differ by a quarter between the runs; the fewest programs and the fewest lin
 same run, so some of the spread is throughput. The hour-long configuration's spread is not
 measured: it has one run per commit.
 
+**The line report's generators (2026-12-31).** Nine generators written from the line report
+of the spread runs, and three reworked (catch forms, a pattern in a for-of head, a name found dynamically, a
+literal of more than ten members, loose equality by operand kind, array methods on an
+array-like, typed-array copies, legacy regexp text, a regexp with its own `exec`, template
+text with escapes), the proxy generator's `set` trap repaired (its handler key was `Set`, so
+no proxy ever had one), and an hour on each target (`scripts/campaign.sh long`, seed 11, five
+generator processes, `--class-compiler 4`; `runs/lines-long-2026-12-31b` and `-192`). The
+machine was not idle in either (load averages of 6 to 9 at the ends of the runs).
+
+| | 1.9.2 before (`census-long-2026-12-29-192`) | 1.9.2 with them | upstream before (`census-long-2026-12-29`, `d98cf9da4e`) | upstream with them (`a2b607f3c5`) |
+|---|---|---|---|---|
+| lines | 30,299 of 44,511 (68.1 %) | 30,714 (69.0 %) | 35,051 of 53,925 (65.0 %) | 35,555 of 54,017 (65.8 %) |
+| branches | 15,271 of 25,584 (59.7 %) | 15,615 (61.0 %) | 16,828 of 29,651 (56.8 %) | 17,192 of 29,713 (57.9 %) |
+| programs run | 119,895 | 116,050 | 93,028 | 90,813 |
+| corpus entries | 2,365 | 2,689 | 2,363 | 2,362 |
+| hard records | 81 | 71 | 41 | 39 |
+| Java-type records | 1,149 | 48 | 1,112 | 46 |
+
+On 1.9.2, the one pair with the same jar and the same hour: 415 lines and 344 branches more
+with 3 % fewer programs, which is six of the 27-minute spread (66 lines; the hour's own spread
+is unmeasured, and that spread was measured on upstream). On upstream 504 lines and 364
+branches more, but the two runs are different commits (92 lines more in the newer jar), so the
+gain there is at most 504 lines, some of them possibly in what the newer jar added, and is
+not a clean figure. The Java-type records fell
+because the signature is the pair of types now, not because anything changed in Rhino.
+
+The lines the generators aimed at, read per method in the two 1.9.2 hours (same jar; lines never
+run before, and with them): `NativeProxy.defineOwnProperty` 22 and 2, `put` by index 11 and
+2, by symbol 14 and 6; `NativeArray.js_splice` 26 and 5; `NativeTypedArrayView.setRange` 14
+and 1; `TokenStream.readTemplateLiteral` 77 and 42; `NativeRegExp.js_SymbolSplitSlow` 43 and
+2, `parseLegacyOctalEscapeSequence` 16 and 1, `parseMultipleLeadingZerosAsOctalEscape` 11 and
+0, `parseCharacterAndCharacterClassEscape` 42 and 23; `ScriptRuntime.eq` 19 and 13;
+`IRFactory.transformTry` 16 and 3, `createForIn` 20 and 12; `BodyCodegen.visitArrayLiteral` 13
+and 0, `generateArrayLiteralFactory` 9 and 0, `visitIfJumpRelOp` 26 and 2. Those methods with
+eight or more lines never run before hold 297 of the 415 lines. On upstream, against the
+27-minute run the generators were written from (so the longer run has a share in it): the
+three `NativeProxy.put` 47 lines never run and 13, `defineOwnPropertyImpl` 24 and 2,
+`visitObjectLiteral` 14 and 0, both literal factories 9 and 0, `js_unshift` 18 and 3,
+`backrefMatcher` 24 and 4. What did not move: `ScriptRuntime.newCatchScope` (16 and 15; why was not
+read), `TokenStream`'s template
+reader past 42 (line continuations and invalid escapes, which the IL cannot say), the typed
+array constructor, and the methods the proposal named that turned out to have no caller
+(`getNameFunctionAndThisInner`, `getPropFunctionAndThisHelper`, `testUint32String`).
+
+What the two hours found (`docs/findings-explained.md` section 6): three new regression files.
+A compiled generator does not catch an exception thrown after an inner try/catch inside the
+same `try` (both targets; engine262 agrees with the interpreters); a generator with a `yield`
+in the `finally` of a `try` that holds an object literal does not compile (both targets; seen
+once before and left without a file); and on 1.9.2 a `super` after a catch clause that
+declares a `let` crashes compiled code. Of the 110 hard records 28 had a signature no earlier
+campaign held; all 28 were read, 24 of them written-up families and one gone once shrunk. The
+other 82 were not read again. Two faults every mode shares were met while the proxy generator
+was reworked and are written up without a file (5.17). Whole suite with everything in the
+tree: 859 passed, 18 skipped on each target.
+
 ## 27. Open items
 
 - The second interpreter was run for 27 minutes once and for an hour once. Its two differences (5.16) are not read
@@ -1765,11 +1820,17 @@ measured: it has one run per commit.
   `master-next` of the measurements above was `d98cf9da4e` and is gone); move it with
   `oxpecker xver --targets master,NEW tests/regressions` each time, NEW a target of its own
   first, while upstream changes that code.
-- The Java-type log with three modes is 496 signatures for one cause; a signature that named
-  which mode gives which type, and not the whole list of types, would make it a handful.
+- A Java-type signature is the pairs of types that differ since 2026-12-31 (46 and 48 records
+  in an hour where there were 1,112 and 1,149). It names the mode through the verdict's lead
+  (`interpreted-v2 alone:`, `all differ:`), not per type.
 - With a JVM per mode, a program that prints a Java object's members in Rhino's order can
-  differ between the JVMs and not the modes. Re-running a finding in one JVM before it is
-  recorded would sort those out (the shrink process has one JVM and already re-runs it).
+  differ between the JVMs and not the modes. A finding the shrink process's one JVM does not
+  show again is recorded as unconfirmed since 2026-12-31 (`findings/unconfirmed.jsonl`); no
+  campaign has run with it yet, so how many of an hour's hard records it moves is not measured.
+- Of the line report's constructs, not drawn: a for-in or for-of head that is a member
+  (`for (o.x of a)`: an operation shape of its own), a line continuation and an invalid escape
+  in a tagged template (the IL holds a template part's value, and these have none or two), and
+  references such as `f() = v`, which need another language version.
 
 - The findings of the December campaigns are triaged (`docs/findings-explained.md` §7): the 49
   hard and 10 soft signatures of the hour-long one of 2026-12-08, and the 48 hard and 9 soft of
@@ -1799,8 +1860,8 @@ measured: it has one run per commit.
 - The two campaigns of 2026-12-21 are triaged no further than the Symbol computed key
   (`docs/findings-explained.md` section 5.14).
 - What no generator draws although the IL can say it is the list in
-  `tests/il/test_il_census.py`: spread calls (Rhino crashes), three forms 1.9.2 does not
-  parse, and `CreateNamedVariable`, to be wired with a generator for names found dynamically.
+  `tests/il/test_il_census.py`: spread calls (Rhino crashes) and three forms 1.9.2 does not
+  parse.
 - The shrinkers do not work inside a string that holds code or inside a regexp pattern: a
   finding in `Function(text)` stays a long string, and a regexp that crashes stays as drawn
   (two of the campaign of 2026-12-29).

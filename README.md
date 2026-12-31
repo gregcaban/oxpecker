@@ -103,7 +103,9 @@ oxpecker gen -n 50 -o runs/first --seed 1 --run
 Most programs agree. `java-types` means the JavaScript behaviour was identical and only the Java
 class of a number differed at the probe (the interpreter hands Java a `Double`, compiled code an
 `Integer`), which matters to embedders and is recorded, not failed on. A **hard** verdict is a
-real difference: a value, a thrown error, or a crash in one mode.
+real difference: a value, a thrown error, or a crash in one mode. With `--shrink` the hard
+verdicts are grouped by cause (the coarse signature) and the shortest program of each group is
+shrunk to `case_NNNN.min.js`, so that a batch of 300 leaves a handful of short programs to read.
 
 Look at one file and see exactly where the modes part:
 

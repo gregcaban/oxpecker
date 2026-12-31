@@ -58,7 +58,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.1 Interpreter and `super` references | computed `super[k]` update, `super.x++` on a string, `super.p ||=` write-back, `super.p /=` receiver, GetSuperBase ordering (seed) | compiled |
 | 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, `apply` with an array from a local into a rest parameter (crash), re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
 | 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of`, a number-typed computed key with a rest element in an object pattern (master) | interpreted |
-| 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed), the block scope lost at a `yield` after a try/catch | interpreted |
+| 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed), the block scope lost at a `yield` after a try/catch, a throw after an inner try/catch not caught | interpreted |
 | 5.5 Java exceptions escaping both modes | 21 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
 | 5.6 Expected differences | continuations | by design |
 | 5.7 Soft | Symbol comparison message | neither |
@@ -408,6 +408,7 @@ program normally. These are the easiest to file: the stack trace names the gener
 | `compiled-generator-let-in-conditional-block-before-yield.js` | `function* g(c) { if (c) { let x = 1; } yield 1; }` (1.9.2; `const` and `var` compile) | `IllegalStateException: bad local variable type: 0 at index: 7` |
 | `master-compiled-object-rest-number-computed-key-verifyerror.js` | `function f(o) { var {[1]: a, ...r} = o; }` (master; 1.9.2 does not parse a computed key in a pattern) | `VerifyError: Bad type on operand stack` |
 | `compiled-array-pattern-default-over-number-stack-underflow.js` | `function f() { let [a = 1, b] = 8; }` (1.9.2 and master `a2b607f3c5`) | `IllegalStateException: Stack underflow: -1` |
+| `compiled-generator-yield-in-finally-after-object-literal-bad-local.js` | `function* g() { try { var x = {a: 1}; } finally { yield 5; } }` (1.9.2 and master `a2b607f3c5`; with `var x = 1` it compiles) | `IllegalStateException: bad local variable type: 0 at index: 9` |
 
 The last row (census campaign on 1.9.2, 2026-12-29): an array pattern with a default value on
 any element, declared in a function, over a source the optimizer types as a number (a literal
@@ -503,6 +504,31 @@ The campaign of 2026-12-08 found it as a 35-line program whose `finally` read th
 generator's parameter after an inner generator had been created and run, and the first
 write-up called it master-only and tied it to the inner generator. Neither holds: the inner
 generator only happened to sit beside the `const` and the try/catch.
+
+**A throw after an inner try/catch is not caught by the outer `catch`.**
+`compiled-generator-throw-after-inner-try-catch-not-caught.js`, on 1.9.2 and on master
+`a2b607f3c5`:
+
+```js
+function* f(p) {
+  try {
+    try { p; } catch (e) { }
+    throw 2;
+  } catch (e2) { }      // compiled: not run
+}
+f(7).next();            // interpreted: done; compiled: throws 2
+```
+
+In a compiled generator, once an inner try/catch statement inside a `try` has completed, an
+exception thrown in the rest of that `try` passes the outer `catch` and leaves the generator.
+By variants on both targets: the inner statement needs a `catch` (with try/finally the outer
+catch runs) and need not throw; what is thrown after it may be a `throw`, a call that throws
+or a failed lookup, with or without a `yield` in between; an inner try/catch before the outer
+`try` and not inside it is fine, and so is a plain function. engine262 agrees with the
+interpreters. Rhino's source was not read for this one; whether it is the count above (which
+every try/catch lowers) or the exception table is open. Found by the hour on master of
+2026-12-31 as an 18-line program after `oxpecker shrink`, whose outer catch printed the
+generator's parameter where compiled code printed the error in the caller's catch.
 
 ### 5.5 Java exceptions escaping both modes
 
@@ -670,6 +696,18 @@ o.m();   // interpreted "function", compiled ClassCastException
 The catch clause's scope is one more scope object in front of the activation: `NativeWith
 cannot be cast to NativeCall` on 1.9.2, `CatchScope cannot be cast to NativeCall` on master
 `4c3d79b`. A read is enough. The fuzzer's form was `super[e] = 10n` in the `catch`.
+
+`compiled-super-after-catch-clause-with-let-classcast.js` (hour on 1.9.2 of 2026-12-31; master
+`a2b607f3c5` agrees): the same crash with the `super` after the try/catch statement, when the
+catch clause declares a `let`:
+
+```js
+var o = { m() { try { throw 1; } catch (e) { let x = e; } return typeof super.toString; } };
+o.m();   // 1.9.2: interpreted "function", compiled ClassCastException: NativeWith cannot be cast to NativeCall
+```
+
+With an empty catch body the modes agree. A scope of the clause is still the innermost one
+after the statement; whether that is the miscount of 5.4 was not read in 1.9.2's source.
 
 ### 5.9 Compiled `with` over a Java object
 
@@ -1039,6 +1077,7 @@ forwarding call most of the time), because a program that hangs costs the loop t
 | `oxpecker gen --run` on master, 300 programs the day parameter patterns were first drawn, 2026-12-20 | 5.3 computed key with a rest element; 5.15, read off the parser while reducing it |
 | `oxpecker gen --run` and `oxpecker fuzz` at upstream `d98cf9da4e` (then target `master-next`) with three modes, 2026-12-22 and 23 | 5.16: the second interpreter's `Double` for an integer literal, its stack depth; no hard verdict of its own |
 | `oxpecker fuzz`, the standard hour on upstream `d98cf9da4e` and on 1.9.2 with the census generators, 2026-12-29 | 5.3 array pattern with a default over a number; 5.5 the regexp, the array literal with empty slots and spreads, the Java list; 5.12 array spread of a number; 5.11 inside `Function(text)`. All five new files from the 1.9.2 hour; three of them also fail on upstream |
+| `oxpecker fuzz`, the standard hour on master `a2b607f3c5` and on 1.9.2 with the line report's generators, 2026-12-31 | 5.4 a throw after an inner try/catch in a compiled generator; 5.3 a `yield` in the `finally` of a `try` with an object literal (seen once before, no file then); 5.8 `super` after a catch clause with a `let` (1.9.2). Of the 110 hard records, 28 had a signature no earlier campaign held: three are these new causes, 4 read directly (`++` at int32 twice, the spread of a number, a Java object's member order) and 20 after `oxpecker shrink` are written-up families (the `super` updates of 5.1 eleven times, `++` at int32 twice, `return()` into a yielding `finally` twice, the Proxy `has` trap twice, a BigInt in a number-typed local, continuations, Java types), and one did not show again once shrunk. The 82 records with a signature an earlier campaign held were not read again |
 | `oxpecker fuzz` on master, 27-minute campaigns with parameter patterns and the compiled-code constructs, 2026-12-21 | 5.14 Symbol computed key with a rest element. The other signatures are not triaged: 36 of the 71 hard records of the first and 67 of the 102 of the second are the crash of 5.3's last row, one signature per generated method name |
 
 Everything still under `tests/findings/` maps to a family above:

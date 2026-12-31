@@ -661,8 +661,11 @@ def _shrinker_init(options: GenOptions, steps: int, language_version: int, shrin
 
 def shrink_finding(choices: str, cap: int, coarse: str) -> dict[str, Any] | None:
     """In the shrink process: the finding drawn again from its choices, run, and when it shows
-    the same coarse signature, shrunk and recorded. None when it does not (the loop then records
-    it as it saw it)."""
+    the same coarse signature, shrunk and recorded. When this JVM does not show it, the verdict it
+    had here under "unconfirmed" (the loop then records it as unconfirmed: this process runs the
+    modes in one JVM, the loop may run one JVM per mode, and a difference between two JVMs, such
+    as the order of a Java object's members, is not a difference between modes). None when the
+    program cannot be drawn again (the loop then records it as it saw it)."""
     options = _SHRINK["options"]
     decoded = decode(choices)
     lineage = replay(decoded, options, cap) if decoded is not None else None
@@ -670,7 +673,7 @@ def shrink_finding(choices: str, cap: int, coarse: str) -> dict[str, Any] | None
         return None
     obs = _SHRINK["runner"](lineage)
     if obs.verdict.kind != HARD or obs.verdict.coarse_signature() != coarse:
-        return None
+        return {"unconfirmed": obs.verdict.pretty()[:300]}
     return shrink_and_record(_SHRINK["runner"], _SHRINK["client"], options, _SHRINK["steps"], lineage, decoded, obs,
                              related_index=_SHRINK["index"], **_SHRINK["kwargs"])
 
@@ -767,9 +770,9 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
                 print(f"          related: {r}", file=sys.stderr)
 
     def collect(wait: bool = False) -> None:
-        """Report the findings the shrink process has finished (all of them with `wait`). One it
-        could not shrink (the finding did not show again there, or the process failed) is
-        recorded as the loop saw it."""
+        """Report the findings the shrink process has finished (all of them with `wait`). One that
+        did not show again in its one JVM is recorded as unconfirmed; one it could not draw again,
+        or met when the process failed, is recorded as the loop saw it."""
         for item in list(shrinking):
             future, lineage, obs = item
             if not (wait or future.done()):
@@ -781,7 +784,14 @@ def fuzz(*, corpus_dir: Path, options: GenOptions = GenOptions(), iterations: in
                 report = None
                 if not quiet:
                     print(f"[finding] shrink process failed ({type(e).__name__}: {e}); recorded unshrunk", file=sys.stderr)
-            if report is None:
+            if report is not None and "unconfirmed" in report:
+                stats["findings-unconfirmed"] += 1
+                path = findings.record(lineage, obs.run, obs.verdict, out_dir=findings_dir, reproducer=True,
+                                       replay_cmd="oxpecker diff", unconfirmed=report["unconfirmed"])
+                if not quiet:
+                    print(f"[unconfirmed] {obs.verdict.pretty()[:160]}\n          in one JVM: {report['unconfirmed'][:160]}\n"
+                          f"          -> {path}", file=sys.stderr)
+            elif report is None:
                 stats["findings-unshrunk"] += 1
                 path = findings.record(lineage, obs.run, obs.verdict, out_dir=findings_dir, reproducer=True,
                                        replay_cmd="oxpecker diff")

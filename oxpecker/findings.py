@@ -44,17 +44,26 @@ def _seen(log: Path) -> set[str]:
     return seen
 
 
+UNCONFIRMED = "unconfirmed"
+
+
 def record(prog: Any, run: RunResult, verdict: Verdict, *, out_dir: Path = DEFAULT_DIR,
            reproducer: bool = False, choices: list[int] | None = None, replay_cmd: str = "oxpecker diff",
-           related: list[Any] | None = None, judgement: Any | None = None) -> Path | None:
+           related: list[Any] | None = None, judgement: Any | None = None,
+           unconfirmed: str | None = None) -> Path | None:
     """Appends to <kind>.jsonl once per signature. With `reproducer`, (over)writes
     <kind>-<sig>.js with the probed source (trace findings need the probes) and returns its path.
     `related` (oxpecker.related.Related) names the regressions the finding probably connects to.
     A crossver.CrossRun records both targets, and its reproducer expects each one's own verdict.
-    `judgement` (oxpecker.judge.Judgement) says which side engine262 agrees with."""
+    `judgement` (oxpecker.judge.Judgement) says which side engine262 agrees with.
+    `unconfirmed` is the verdict the same program had when it was run again in one JVM and did
+    not show the finding (the loop runs a JVM per mode, and what differs between two JVMs is not
+    a difference between modes): the record then goes to unconfirmed.jsonl and unconfirmed-<sig>.js,
+    with that verdict, and not among the kind's findings."""
+    kind = verdict.kind if unconfirmed is None else UNCONFIRMED
     base = getattr(run, "base_target", None)             # comparing two Rhinos (crossver)
     out_dir.mkdir(parents=True, exist_ok=True)
-    log = out_dir / f"{verdict.kind}.jsonl"
+    log = out_dir / f"{kind}.jsonl"
     sig = verdict.signature()
     seen = _seen(log)
     if sig not in seen:
@@ -63,6 +72,7 @@ def record(prog: Any, run: RunResult, verdict: Verdict, *, out_dir: Path = DEFAU
         with log.open("ab", buffering=0) as f:
             f.write((json.dumps({"signature": sig, "rhino": targets.current(), **({"baseline": base} if base else {}), "verdict": verdict.to_json(), "source": prog.source,
                                 "template": prog.template, "choices": choices,
+                                **({"one_jvm": unconfirmed} if unconfirmed is not None else {}),
                                 "related": [{"regression": r.name, "score": r.score, "shared": list(r.shared)}
                                             for r in related or ()],
                                 **({"judge": judgement.to_json()} if judgement is not None else {}),
@@ -70,9 +80,11 @@ def record(prog: Any, run: RunResult, verdict: Verdict, *, out_dir: Path = DEFAU
         _SEEN[log] = (log.stat().st_size, seen)
     if not reproducer:
         return None
-    path = out_dir / f"{verdict.kind}-{short_sig(verdict)}.js"
+    path = out_dir / f"{kind}-{short_sig(verdict)}.js"
     if base:
         body = "".join(f"// oxpecker-expect[{t}]: {k}\n" for t, k in run.expectations().items())
+    elif unconfirmed is not None:
+        body = f"// Not confirmed: seen once with a JVM per mode; run again in one JVM: {unconfirmed}\n"
     else:
         body = f"// oxpecker-expect: {verdict.kind}\n"
     body += "// " + verdict.pretty().replace("\n", " ") + "\n"

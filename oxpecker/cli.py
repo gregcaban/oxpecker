@@ -518,8 +518,54 @@ def cmd_gen(args: argparse.Namespace) -> int:
     if not args.run:
         return 0
     results = run_paths([out], args)
-    hard = sum(1 for r in results.values() if r["verdict"]["kind"] == "hard")
+    hard = [r for r in results.values() if r["verdict"]["kind"] == "hard"]
+    if hard and args.shrink:
+        _shrink_hard(hard, args)
     return 1 if hard else 0
+
+
+def _shrink_one(client, source: str, args: argparse.Namespace, budget: int):
+    """Shrink `source` while its coarse verdict signature holds: (coarse, shrunk source, its verdict),
+    or (None, source, verdict) when it is no finding in this JVM."""
+    from .harness.compare import compare_run
+    from .shrink import shrink_source
+
+    def verdict_of(src: str):
+        return compare_run(client.run(src, language_version=args.language_version, strict=args.strict, seed=1,
+                                      wall_ms=args.wall_ms))
+    v = verdict_of(source)
+    if not v.is_finding:
+        return None, source, v
+    coarse = v.coarse_signature()
+    small = shrink_source(source, lambda src: verdict_of(src).coarse_signature() == coarse, budget=budget)
+    return coarse, small, verdict_of(small)
+
+
+def _shrink_hard(hard: list[dict[str, Any]], args: argparse.Namespace) -> None:
+    """`gen --run --shrink`: the hard verdicts grouped by coarse signature, the shortest program of
+    each shrunk into case_NNNN.min.js beside it. One group is one thing to read, not one per case."""
+    from .harness.client import HarnessClient
+    from .harness.compare import compare_run
+
+    with HarnessClient(quiet=True) as client:
+        groups: dict[str, list[Path]] = {}
+        for rec in hard:
+            path = Path(rec["file"])
+            v = compare_run(client.run(path.read_text(encoding="utf-8"), language_version=args.language_version,
+                                       strict=args.strict, seed=1, wall_ms=args.wall_ms))
+            groups.setdefault(v.coarse_signature() if v.kind == "hard" else "not hard when run again", []).append(path)
+        print(f"{len(hard)} hard verdicts, {len(groups)} coarse signatures")
+        for coarse, paths in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+            path = min(paths, key=lambda q: q.stat().st_size)
+            print(f"{len(paths):4}  {coarse}")
+            if coarse == "not hard when run again":
+                print(f"      {', '.join(q.name for q in paths[:8])}")
+                continue
+            source = path.read_text(encoding="utf-8")
+            _, small, final = _shrink_one(client, source, args, budget=args.shrink_budget)
+            out = path.with_name(path.stem + ".min.js")
+            out.write_text(small, encoding="utf-8")
+            print(f"      {len(source.splitlines())} -> {len(small.splitlines())} lines: {out}\n      {final.pretty()}")
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -549,23 +595,15 @@ def cmd_list(args: argparse.Namespace) -> int:
 def cmd_shrink(args: argparse.Namespace) -> int:
     """Statement-level delta debugging of a reproducer while its coarse verdict signature holds."""
     from .harness.client import HarnessClient
-    from .harness.compare import compare_run
-    from .shrink import shrink_source
 
     path = Path(args.path)
     source = path.read_text(encoding="utf-8")
     with HarnessClient(quiet=True) as client:
-        def verdict_of(src: str):
-            return compare_run(client.run(src, language_version=args.language_version, strict=args.strict, seed=1,
-                                          wall_ms=args.wall_ms))
-        v = verdict_of(source)
-        if not v.is_finding:
-            print(f"not a finding: {v.pretty()}", file=sys.stderr)
-            return 1
-        coarse = v.coarse_signature()
-        print(f"keeping: {coarse}", file=sys.stderr)
-        small = shrink_source(source, lambda src: verdict_of(src).coarse_signature() == coarse, budget=args.budget)
-        final = verdict_of(small)
+        coarse, small, final = _shrink_one(client, source, args, budget=args.budget)
+    if coarse is None:
+        print(f"not a finding: {final.pretty()}", file=sys.stderr)
+        return 1
+    print(f"kept: {coarse}", file=sys.stderr)
     out = path.with_name(path.stem + ".min.js") if args.out is None else Path(args.out)
     out.write_text(small, encoding="utf-8")
     print(f"{len(source.splitlines())} -> {len(small.splitlines())} lines: {out}\n{final.pretty()}")
@@ -755,6 +793,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--strict", action="store_true", help="generate strict-mode programs")
     g.add_argument("--evolve", type=int, default=0, metavar="K", help="write the end of a K-step mutation lineage per case")
     g.add_argument("--run", action="store_true", help="run the written cases through the harness")
+    g.add_argument("--shrink", action="store_true",
+                   help="with --run: group the hard verdicts by coarse signature and shrink the shortest program of each (case_NNNN.min.js)")
+    g.add_argument("--shrink-budget", type=int, default=300, help="harness runs to spend on each shrink")
     _add_run_options(g)
     g.set_defaults(fn=cmd_gen)
 
