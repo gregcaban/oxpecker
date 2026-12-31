@@ -59,7 +59,7 @@ the continuation difference and the soft record), grouped by the part of Rhino t
 | 5.2 Interpreter frames and argument arrays | `apply` with an array-like into a rest parameter, `apply` with an array from a local into a rest parameter (crash), re-entrant generator `next()`, object-rest from a Proxy with a Symbol key | compiled (object-rest: both wrong) |
 | 5.3 Compiled code the JVM rejects | relational argument stack underflow, `z((yield 3))`, `obj[p] &&= v`, `yield` in a default parameter, `yield` from a `catch` inside `for-of`, a number-typed computed key with a rest element in an object pattern (master) | interpreted |
 | 5.4 Compiled generators and `finally` | nested `finally`/`throw` escapes the `catch`, abrupt `finally` completion (seed), the block scope lost at a `yield` after a try/catch | interpreted |
-| 5.5 Java exceptions escaping both modes | 18 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
+| 5.5 Java exceptions escaping both modes | 21 reproducers, from `Array.find()` to `new Int8Array({length: 2**53})`, `new Date(-2**31, -2**31)` and a Java wrapper's `__proto__` | neither |
 | 5.6 Expected differences | continuations | by design |
 | 5.7 Soft | Symbol comparison message | neither |
 | 5.8 Compiled `super` in a block with `let`/`const`, a `with` block, a `for (let ...)` body or a `catch` clause | `ClassCastException` at the super reference (three reproducers) | interpreted |
@@ -393,7 +393,7 @@ either. Both wrong.
 
 ### 5.3 Compiled code the JVM rejects
 
-Seven reproducers where `Codegen` emits a method the class verifier refuses, so the compiled
+Eight reproducers where `Codegen` emits a method the class verifier refuses, or fails while emitting it, so the compiled
 mode crashes with a Java error before running a line, while the interpreter runs the same
 program normally. These are the easiest to file: the stack trace names the generated method.
 
@@ -406,6 +406,14 @@ program normally. These are the easiest to file: the stack trace names the gener
 | `t262-yield-in-forof-catch-verifyerror.js` | `yield` from a `catch` inside `for-of` in a generator | `IllegalStateException: bad local variable type: 0 at index: 10` |
 | `compiled-generator-let-in-conditional-block-before-yield.js` | `function* g(c) { if (c) { let x = 1; } yield 1; }` (1.9.2; `const` and `var` compile) | `IllegalStateException: bad local variable type: 0 at index: 7` |
 | `master-compiled-object-rest-number-computed-key-verifyerror.js` | `function f(o) { var {[1]: a, ...r} = o; }` (master; 1.9.2 does not parse a computed key in a pattern) | `VerifyError: Bad type on operand stack` |
+| `compiled-array-pattern-default-over-number-stack-underflow.js` | `function f() { let [a = 1, b] = 8; }` (1.9.2 and master `a2b607f3c5`) | `IllegalStateException: Stack underflow: -1` |
+
+The last row (census campaign on 1.9.2, 2026-12-29): an array pattern with a default value on
+any element, declared in a function, over a source the optimizer types as a number (a literal
+or a local holding one). The function need not be called; called, the pattern would throw the
+TypeError a number deserves. Without a default, at the top level, or over a parameter, a
+string or an array literal it compiles. `var`, `let` and `const` alike. The generators draw
+the sources of patterns from values known to be iterable; a mutation put a number there.
 
 Notes per row. The relational-argument case needs the call to be inside another function and
 the callee to declare a parameter; `1 < 2` as a direct-call argument is tracked with the wrong
@@ -497,7 +505,7 @@ generator only happened to sit beside the `const` and the try/catch.
 
 ### 5.5 Java exceptions escaping both modes
 
-Eighteen reproducers where the bug is in a builtin, the parser or the front end shared by both
+Twenty-one reproducers where the bug is in a builtin, the parser or the front end shared by both
 modes, and a raw Java exception comes out of the engine past any JS `try/catch`. They are not
 mode divergences; the harness classes a crash as `hard` so they surface anyway. Grouped by what
 should have happened instead.
@@ -553,6 +561,15 @@ gives an Invalid Date in both modes. Master `4c3d79b` crashes the same way.
 | `nested-array-comprehension-bad-node-195.js` | JS 1.7 `[[0 for (x in [])] for (y in [])]` | `RuntimeException: 195` (a stray RESETVAR node) |
 | `let-genexpr-switch-case-null-tokenstream.js` | JS 1.7 `case (let (a) 0 for (c in 0)):` | `NullPointerException` in the parser |
 | `t262-const-nested-array-dstr-npe.js` | `for (const [[x] = [1]] = []; …)` | `NullPointerException` (`VarScope.putConst`) |
+| `regexp-lookahead-alternation-unicode-npe-both-modes.js` | a regexp literal: `/(?:)(?:\p{N}\|(?!$.[^\S]\|b.\uD800[^\s\W]\|(?:)\P{Lu}))\uD800$/gu` | `NullPointerException` (`n.kid` is null, in the regexp compiler) |
+| `array-literal-holes-and-empty-spreads-aioobe-both-modes.js` | `[, , ..."", ..."", ..."", ...o[0], ,]` (1.9.2) | `ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0` |
+
+The regexp is as `oxpecker shrink` left it: the shrinker does not work inside a pattern, and
+eleven simpler patterns with the same parts compile, so what it needs is not known. It crashes
+every mode on 1.9.2 and on master `a2b607f3c5`; engine262 compiles it. The array literal is
+1.9.2 only (master throws the TypeError the spread of `undefined` deserves): empty slots
+beside several spreads that add nothing crash with or without that last spread, one empty
+slot before one empty spread does not. Both from the census campaign on 1.9.2 (2026-12-29).
 
 Spread in call position is the one most likely to bite real code: array spread works, call
 spread parses and then neither code generator knows the node. The two JS 1.7 forms are
@@ -564,9 +581,15 @@ non-Ecma syntax upstream has discussed removing (#1056).
 |---|---|---|
 | `java-array-set-prototype-classcast.js` | `J.intArray(2).__proto__ = {}` | `ClassCastException: NativeJavaArray cannot be cast to ScriptableObject` (`NativeObject.js_protoSetter`) |
 | `java-string-wrapper-proto-getter-classcast.js` | `J.echo("").__proto__` | `ClassCastException: NativeJavaObject cannot be cast to ScriptableObject` |
+| `java-list-write-at-int-max-index-crashes-both-modes.js` | `J.list()[2147483647] = 3` | `IndexOutOfBoundsException: Index 2147483647 out of bounds for length 3` |
 
 The second row needs no write first: reading `__proto__` from the wrapper of a Java string a
 Java method returned is enough on 1.9.2 (fixed on master `4c3d79b`).
+
+The third row is not a cast: a write to a `java.util.List` past its end grows the list to the
+index (`l[100] = 1` works), which at 2147483647 is the exception above and at 2147483646 an
+`OutOfMemoryError`; a read that far out gives `undefined`. On 1.9.2 and on master
+`a2b607f3c5`, every mode (census campaign on 1.9.2, 2026-12-29).
 
 `Object.setPrototypeOf(a, {})` on the same array succeeds and the next read of `a.__proto__`
 crashes in `js_protoGetter` instead; the wrapper of a plain Java object (`J.__proto__ = {}`)
@@ -713,6 +736,14 @@ label. Found by `oxpecker fuzz` on 1.9.2 (seeded three-hour campaign, 2026-11-01
 destructuring `for (let [a, b] = (() => { ... for (let i ...) {} })(); ...)` with `continue
 L85`); the loop's shrinker left 24 lines, reduced by hand. Not checked on master `b95f75d`.
 
+The census campaigns of 2026-12-29 met it 115 times on upstream `d98cf9da4e` and again on
+1.9.2, inside the body of a function built with `Function(text)`, where every mode runs the
+interpreter's code generator and crashes: the failed assertion, or `ClassCastException:
+NativeCall cannot be cast to NativeWith` when the function in the head holds a `for-in` over a
+`try`. The shrinkers do not reach into the text, so the records are 11 to 13 lines around a
+long string; taken out of the string the same programs give the failed assertion or the cast
+interpreted and "unlocated label" compiled, which is this section and no new cause.
+
 ### 5.12 Interpreted object spread of a number
 
 `interpreted-object-spread-of-number-copies-java-members.js`
@@ -733,6 +764,11 @@ gives `{}` in both: it is the spread in an interpreted literal alone. On 1.9.2 a
 `4c3d79b`. Found by `oxpecker fuzz` on master (2026-12-07), the first campaign with a
 generator of object literals with a spread; the loop shrank it to `var o6 = { ...2147483646 };`
 and a probe.
+
+The array literal has the same fault on 1.9.2 and both modes are wrong there
+(`array-literal-spread-of-number-copies-java-members.js`, census campaign of 2026-12-29):
+`[...5]` is a TypeError by the spec, nine Java methods in the interpreter and an empty array
+in compiled code. Master `a2b607f3c5` throws the TypeError in every mode.
 
 ### 5.13 Interpreted `return()` into a `finally` that yields
 
@@ -957,6 +993,7 @@ in a class file no longer fails. The other 55 behave as on `master`.
 | `oxpecker fuzz` on master, hour-long campaign with the new generators, 2026-12-08 | 5.2 `apply` with a local array, 5.4 scope lost at a `yield`, 5.13, 5.14 |
 | `oxpecker gen --run` on master, 300 programs the day parameter patterns were first drawn, 2026-12-20 | 5.3 computed key with a rest element; 5.15, read off the parser while reducing it |
 | `oxpecker gen --run` and `oxpecker fuzz` on master-next with three modes, 2026-12-22 and 23 | 5.16: the second interpreter's `Double` for an integer literal, its stack depth; no hard verdict of its own |
+| `oxpecker fuzz`, the standard hour on upstream `d98cf9da4e` and on 1.9.2 with the census generators, 2026-12-29 | 5.3 array pattern with a default over a number; 5.5 the regexp, the array literal with empty slots and spreads, the Java list; 5.12 array spread of a number; 5.11 inside `Function(text)`. All five new files from the 1.9.2 hour; three of them also fail on upstream |
 | `oxpecker fuzz` on master, 27-minute campaigns with parameter patterns and the compiled-code constructs, 2026-12-21 | 5.14 Symbol computed key with a rest element. The other signatures are not triaged: 36 of the 71 hard records of the first and 67 of the 102 of the second are the crash of 5.3's last row, one signature per generated method name |
 
 Everything still under `tests/findings/` maps to a family above:

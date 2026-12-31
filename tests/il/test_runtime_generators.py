@@ -133,7 +133,7 @@ def test_arguments_mutation_appears_inside_functions():
 
 def test_whole_programs_hold_the_new_constructs():
     seen: Counter[str] = Counter()
-    n = 300
+    n = 600           # 300 until the generators of the IL census took their share of the draws: a spread in a literal was in 1
     for seed in range(n):
         for op in {type(i.op) for i in generate(seed).code}:
             seen[op.__name__] += 1

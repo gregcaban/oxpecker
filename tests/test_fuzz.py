@@ -166,13 +166,20 @@ def test_lineage_cache_serves_added_entries_and_replays_loaded_ones():
 def test_a_missed_entry_is_rebuilt_from_its_parent_exactly_as_a_full_replay(tmp_path: Path):
     """A cache miss replays only the entry's own round on top of its parent's lineage; on the
     three-hour corpus a full replay cost about 0.23 s per mutation step (lineages to 19 steps)."""
-    # seed 10: ten or more children and lineages ten steps deep on both targets (2026-12-21; of seeds 1 to 14
-    # two leave a corpus one round deep on one target or the other)
-    fuzz(corpus_dir=tmp_path / "corpus", options=OPTIONS, iterations=150, steps=STEPS, seed=10, runner=FakeRunner(),
-         findings_dir=tmp_path / "findings", shrink_budget=5, quiet=True, pipeline=False)   # this seed's corpus, drawn in step
-    corpus = Corpus(tmp_path / "corpus")
-    children = [e for e in corpus.entries if e.parent is not None]
-    assert len(children) >= 5 and max(len(e.steps) for e in children) > STEPS      # more than one round deep
+    # The first seed whose corpus has five children and a lineage more than one round deep: which seed that
+    # is changes with the generators and the target (seed 10 was pinned here and gave a corpus one round deep
+    # on master once the IL census's generators were drawn; some seeds always do).
+    corpus, children = None, []
+    for seed in range(1, 15):
+        where = tmp_path / f"corpus-{seed}"
+        fuzz(corpus_dir=where, options=OPTIONS, iterations=150, steps=STEPS, seed=seed, runner=FakeRunner(),
+             findings_dir=tmp_path / f"findings-{seed}", shrink_budget=5, quiet=True, pipeline=False)   # drawn in step
+        corpus = Corpus(where)
+        children = [e for e in corpus.entries if e.parent is not None]
+        if len(children) >= 5 and max(len(e.steps) for e in children) > STEPS:
+            break
+    else:
+        pytest.fail("no seed of 1 to 14 gave a corpus more than one round deep")
     cache = LineageCache(capacity=4)                       # small: ancestors get evicted and rebuilt too
     for e in reversed(corpus.entries):
         rebuilt = cache.get(e, OPTIONS, STEPS, corpus.by_id)
@@ -442,7 +449,8 @@ def test_one_fault_worded_many_ways_is_shrunk_a_few_times_and_then_counted(tmp_p
     stats, log, reproducers = run(2)
     assert stats["new-findings"] == 2 and stats["findings-capped"] > 2, stats
     assert 1 <= len(reproducers) <= 2
-    assert len(log) >= 2 + stats["findings-capped"]              # every signature is in the log, shrunk or not
+    assert len(log) >= stats["findings-capped"]                  # every capped signature is in the log (a shrunk
+    #                                                              finding can end on a signature that is there already)
     assert all(r["signature"].startswith("hard:compiled crashed: java.lang.VerifyError: Bad type in ") and r["source"] for r in log)
 
     uncapped, _, many = run(0)

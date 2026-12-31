@@ -1,42 +1,50 @@
 // [undefined]
-const v1 = undefined;
+var v1 = undefined;
 var n2 = v1 ** 0.5;
 __probe("step", v1);
-// [binary]
-let n3 = 0.5 ^ 0.5;
+// [chained_reassignments]
+let n3 = 0.5;
 __probe("step", n3, n2, v1);
-// [regexp_tree]
-let o4 = /\u{1F600}(?:(?!..\u017F\\|\w\P{Z}\.|\SZ))\t/gu;
-__probe("step", o4, n3, n2, v1);
-function f5(p6) {
-    for (var i7 in o4) {
-        const n9 = 0x1fffffffffffff;
-        var o12 = {
-            __proto__: o4,
-            m() {
-                var v11 = super.toString(n2, o4);
-            },
-        };
-        const s13 = "m";
-        o12[s13]();
-    }
-    let f15 = Boolean;
-    o4.valueOf = f15;
-    --p6;
-    return f15;
+// [binary]
+var n4 = v1 | 0.5;
+__probe("step", n4, n3, n2, v1);
+// [trivial_function]
+n4 || v1;
+var f6 = function () {
+    return n4;
+};
+__probe("step", f6, n4, n3, n2, v1);
+// [builtin_object_instance]
+const o8 = new Date();
+// [method_call]
+var n9 = o8.getFullYear();
+__probe("step", n9, o8, f6, n4, n3, n2);
+// [reassignment]
+n3 = 0.5;
+__probe("step", n9, o8, f6, n4, n3, n2);
+function f10({prototype: p11 = f6, x: p12, e: p13 = f6}, p14 = o8) {
+    let o15 = /a+/;
+    p14.valueOf = Date;
+    const n16 = 10;
+    var s17 = "";
+    let s18 = o15.toString();
+    return f6;
 }
-function f17(p18, ...p19) {
-    const o20 = globalThis;
-    return 0.5;
+function f19({b: p20 = n3}, p21, p22, {a: p23 = n9} = o8) {
+    var v24 = o8.a;
+    v24[4];
+    return n2;
 }
-for (let i21 = 0; i21 < 10; i21++) {
-    let f23 = f5(v1);
+for (let i26 = 0; i26 < 10; i26++) {
+    const f28 = f10(o8, o8);
 }
-for (let i24 = 0; i24 < 100; i24++) {
-    var arr26 = [f5];
-    var n27 = f17(arr26, arr26, arr26, arr26);
+for (let i29 = 0; i29 < 10; i29++) {
+    var arr31 = [];
+    const n32 = f19(o8, arr31, Date, arr31);
 }
-__probe("warm", f17, f5, o4, n3, n2, v1);
-f17([f5, v1]);
-var f30 = f5(0.5);
-__probe("end", f30, f17, f5, o4, n3, n2);
+__probe("warm", f19, f10, n9, o8, f6, n4);
+// [array]
+var arr33 = [n9];
+const n34 = f19(o8, arr33, f19);
+let f35 = f10(o8, arr33);
+__probe("end", f35, n34, arr33, f19, f10, n9);

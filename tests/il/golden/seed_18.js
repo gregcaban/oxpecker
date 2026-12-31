@@ -1,65 +1,115 @@
 // [builtin_object_instance]
-var arr2 = new Array(8);
+var n0 = 8;
+new Array(n0);
 // [bigint]
-var big3 = 10n;
+const big3 = 10n;
 // [builtin_object_instance]
-var f4 = WeakMap;
-const o5 = new f4();
+const f4 = WeakMap;
+var o5 = new f4();
 // [typed_array]
-let f6 = Float64Array;
-const n7 = 37;
-let o8 = new f6(n7);
-__probe("step", o8, n7, f6, o5, f4, big3);
-// [property_site_shape_change]
-var o11 = { x: 2 };
-var f12 = function (p13) {
-    var v14 = p13.x;
-    const n15 = 1;
-    return v14 + n15;
-};
-const arr17 = [];
-const arr18 = arr17;
-for (let i19 = 0; i19 < 3; i19++) {
-    let n22 = arr18.push(f12(o11));
-}
-let arr23 = [2];
-o11 = arr23;
-var v24 = f12(o11);
-var n25 = arr18.push(v24);
-__probe("step", n25, v24, arr23, arr18, arr17, f12);
-// [element_assignment]
-o5[1] = 2;
-__probe("step", n25, v24, arr23, arr18, arr17, f12);
-function f26(p27, p28) {
-    o5.valueOf = f6;
-    arr18.length = f6;
-    o11.__proto__;
-    var n31 = 4294967296;
-    var b33 = !big3;
-    let n34 = -1000.0;
-    !Math.min(p27, big3);
-    !n34;
-    const b38 = !b33;
-    return n31;
-}
-for (let i39 = 0; i39 < 10; i39++) {
-    var n41 = f26(n7, f26);
-}
-__probe("warm", f26, n25, v24, arr23, arr18, arr17);
-// [super_property_update]
-[o5, 2, f26];
-var o44 = {
-    __proto__: arr18,
-    m() {
-        super.y <<= n25;
+let n7 = 37;
+const o8 = new Float64Array(n7);
+__probe("step", o8, n7, o5, f4, big3, n0);
+// [super_in_object_literal]
+var o14 = {
+    a: 2,
+    get g() {
+        var n11 = this.a;
+        return n11 * 2;
     },
 };
-var v46 = o44["m"]();
-__probe("step", o44, f26, n25, v24, arr23, arr18);
-// [switch]
-switch (n25) {
-    default:
-        break;
+let n15 = 2.0;
+var o16 = { a: n15 };
+var o20 = {
+    __proto__: o14,
+    m(p18) {
+        return super.a;
+    },
+};
+const o21 = o20;
+var o26 = {
+    toString() {
+        let f23 = Object;
+        f23.setPrototypeOf(o21, o16);
+        return "a";
+    },
+};
+var v28 = o21["m"](o26);
+const v29 = v28;
+var v30 = o21.a;
+const n31 = o14.a;
+let n32 = o16.a;
+var arr33 = [v30, n31, n32];
+const arr34 = arr33;
+__probe("step", arr34, arr33, n32, n31, v30, v29);
+// [computed_property_assignment]
+o16[2] = n32;
+__probe("step", arr34, arr33, n32, n31, v30, v29);
+function f35(p36, p37) {
+    f4 instanceof p37;
+    var f39 = function () {
+        return 2;
+    };
+    var o42 = {
+        __proto__: o14,
+        m() {
+            super.hasOwnProperty(arr34, v28);
+        },
+    };
+    var s43 = "m";
+    const v45 = n0 * o42[s43]();
+    p37 >>= v30;
+    const n46 = +big3;
+    return v45;
+    const b49 = Reflect.has(o42, "0");
+    const b50 = b49;
+    return n46;
 }
-__probe("step", v46, o44, f26, n25, v24, arr23);
-f26(8, v46);
+for (let i51 = 0; i51 < 10; i51++) {
+    const v53 = f35(i51, f4);
+}
+__probe("warm", f35, arr34, arr33, n32, n31, v30);
+// [number_computation]
+const n55 = 3221225471;
+const n56 = 0.0;
+var n57 = n7 >> n56;
+var n58 = n56 << n7;
+-(n58 ?? n58);
+const n61 = Math.floor(n57);
+__probe("step", n61, n58, n57, n56, n55, f35);
+// [data_view]
+var o64 = new ArrayBuffer(24);
+const o65 = o64;
+let n66 = 1;
+var o68 = new DataView(o65, n66);
+const o69 = o68;
+let n70 = 1;
+try {
+    let v71 = o69.setUint32(n70, n70);
+    const v72 = v71;
+} catch (e73) {
+    __probe("catch", e73, n70, o69, o68, n66, o65);
+}
+try {
+    let v75 = o69.setInt8(15, n61);
+    const v76 = v75;
+} catch (e77) {
+    __probe("catch", e77, n70, o69, o68, n66, o65);
+}
+__probe("step", n70, o69, o68, n66, o65, o64);
+// [property_assignment]
+o65.a = big3;
+__probe("step", n70, o69, o68, n66, o65, o64);
+// [update]
+f35 >>= v28;
+__probe("step", n70, o69, o68, n66, o65, o64);
+// [super_property_increment]
+var o80 = {
+    __proto__: o5,
+    m() {
+        --super.a;
+    },
+};
+let s81 = "m";
+o80[s81]();
+__probe("step", s81, o80, n70, o69, o68, n66);

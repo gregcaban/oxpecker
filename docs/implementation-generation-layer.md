@@ -84,7 +84,7 @@ minus what Rhino lacks (classes, async, private fields, modules) plus oxpecker's
 
 Enums are the closed vocabularies: `UnaryOperator`, `BinaryOperator`, `Comparator`,
 `RegExpFlag` (Rhino's six flags), `PropertyFlag`, `PropertyType`, `DeclarationKind`, `Lift`,
-`ForEachKind`, `Radix`, `FloatStyle`, `DirectiveKind`, `ProbeLabel`, `Context` (a `Flag`).
+`ForEachKind`, `Radix`, `FloatStyle`, `ProbeLabel`, `Context` (a `Flag`).
 Destructuring patterns are small dataclasses (`ObjectPattern`, `ArrayPattern`, ...).
 
 The only text fields are `LoadString.value`, `LoadRegExp.pattern` and
@@ -301,6 +301,15 @@ a variable, one fault can still be several signatures, so of the new findings wh
 carries a message the loop shrinks `fault_cap` (3) per coarse signature in a run
 (`Verdict.message_fault`); the later ones go to `hard.jsonl` with their program, unshrunk, and
 are counted as `findings-capped`. A difference of values is not capped.
+
+The census. `scripts/il_census.py -n N` draws N programs and a four-step lineage for each
+fourth, and counts operation classes, the values of their boolean and enum fields and the
+kinds of pattern target (`census()` returns the counts; nothing runs on Rhino, 600 programs
+take under a minute). `tests/il/test_il_census.py` runs it over 600 and compares the zeros
+with its `ACCEPTED` table: a zero not in the table fails, and so does an entry of the table
+that is drawn after all, unless its reason is one that depends on the target. Evenly sampled
+enum values (operators, flag sets) are left out: a zero there is sampling. A new operation
+or field with no generator fails this test, which is the point.
 
 Modes and targets. A target in `rhino-targets.toml` may list `modes` (`targets.modes()`): what a
 client runs unless told, and the default of the CLI's `--modes`. `master-next` lists three, the

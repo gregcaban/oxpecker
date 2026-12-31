@@ -1425,6 +1425,13 @@
    "supported": true,
    "verdict": "equal"
   },
+  "for-each-const": {
+   "compiled": "syntax",
+   "detail": "",
+   "interpreted": "syntax",
+   "supported": false,
+   "verdict": "equal"
+  },
   "for-of": {
    "compiled": "ok",
    "detail": "",

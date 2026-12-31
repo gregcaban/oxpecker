@@ -207,7 +207,7 @@ Names and input/output layouts follow FuzzIL so the Swift source stays the refer
 | arrays, strings | `CreateArray` 1010, `CreateIntArray` 1024, `CreateFloatArray` 1035, `CreateArrayWithSpread` 1046, `CreateTemplateString` 1063 |
 | properties | `GetProperty` 1082, `SetProperty` 1099, `UpdateProperty` 1117, `DeleteProperty` 1136, `ConfigureProperty` 1180, `GetElement` 1195, `SetElement` 1212, `UpdateElement` 1229, `DeleteElement` 1248, `ConfigureElement` 1265, `GetComputedProperty` 1280, `SetComputedProperty` 1295, `UpdateComputedProperty` 1310, `DeleteComputedProperty` 1327, `ConfigureComputedProperty` 1342 |
 | tests | `TypeOf` 1355, `Void` 1363, `TestInstanceOf` 1371, `TestIn` 1379 |
-| functions | `Begin/EndPlainFunction` 1504/1507, `Begin/EndArrowFunction` 1527/1530, `Begin/EndGeneratorFunction` 1535/1544, `Directive` 1616 (`"use strict"` only, as FuzzIL), `Return` 1631, `Yield` 1647, `YieldEach` 1663 |
+| functions | `Begin/EndPlainFunction` 1504/1507, `Begin/EndArrowFunction` 1527/1530, `Begin/EndGeneratorFunction` 1535/1544 (FuzzIL's `Directive` 1616 is the `strict` flag of the two function operations), `Return` 1631, `Yield` 1647, `YieldEach` 1663 |
 | calls | `CallFunction` 1682, `Construct` 1749, `CallMethod` 1799, `CallComputedMethod` 1902; the `…WithSpread` call forms are kept as ops but **off by default** (§3.3 note) |
 | operators | `UnaryOperation` 2020, `BinaryOperation` 2054, `TernaryOperation` 2066, `Reassign` 2075, `Update` 2084, `Compare` 2120 |
 | super (object-literal methods, context METHOD) | `CallSuperMethod` 2181, `GetSuperProperty` 2393, `SetSuperProperty` 2404, `SetComputedSuperProperty` 2415, `GetComputedSuperProperty` 2423, `UpdateSuperProperty` 2431 |
@@ -503,7 +503,7 @@ class Builder:
     def call_function(f, args, optional=False) -> Var; construct(c, args); call_method(o, m: Method, args, ...); call_computed_method(o, key, args)
     def create_array(elems, spreads=None) -> Var; create_template(parts: tuple[str,...], values) -> Var
     def destruct(source, pattern) -> tuple[Var, ...]; destruct_and_reassign(source, pattern, targets)
-    def do_return(v=None); yield_(v=None) -> Var; yield_each(v); throw(v); directive_strict()
+    def do_return(v=None); yield_(v=None) -> Var; yield_each(v); throw(v)
     def probe(label: ProbeLabel)
     # blocks (context managers; every Begin has its End emitted on exit)
     with b.plain_function(params: Parameters, name=False, strict=False) as (f, args):   # args are declared variables
@@ -807,7 +807,8 @@ Fuzzilli's `JavaScriptWriter` (`JavaScriptLifter.swift:2582-3062`) is the model,
   reproducer is the same program without probe statements; nothing else changes shape.
 - `// [generator]` comments per top-level statement from provenance, and `// step k: <mutator>`
   on instructions a surviving mutation step touched.
-- A strict program starts with `"use strict";`; a strict function gets `Directive`. The builder
+- A strict program starts with `"use strict";`; a strict function (the `strict` flag of its
+  operation, which asks for a simple parameter list) starts its body with the same line. The builder
   tracks strictness per frame (D29) so sloppy-only ops are never emitted into strict code.
 
 ### 8.4 Lifter guards
@@ -854,7 +855,7 @@ Written with the first operations, before any generator (brief part 3):
 
 1. **No text-carrying op exists**: a test enumerates `ops.py` and asserts no operation has a
    `str` field other than `LoadString.value`, `LoadRegExp.pattern`, `CreateTemplateString.parts`,
-   `Directive`, `Builtin.name`, `Key.name`, `Method.name`, `ProbeLabel`; and that every program
+   `Builtin.name`, `Key.name`, `Method.name`, `ProbeLabel`; and that every program
    drawn from every generator contains only those.
 2. **The lint**: an `ast` walk over `oxpecker/il/generators/**`, `templates.py`, `strategies.py`
    fails on any string constant containing a JavaScript token (`{ } ( ) ; => . + - * / % < > = ! & | ^ ~ ?`,
@@ -1041,7 +1042,7 @@ text; a template that wants a numbered probe uses `Probe(label, n)`.
 The complete list of `str` fields in `ops.py`, asserted by guard test 1: `LoadString.value`,
 `LoadRegExp.pattern`, `CreateTemplateString.parts: tuple[str, ...]`, `CreateNamedVariable.name`
 (an identifier drawn from `Keys`' ordinary names; the op stores the `Key`, so even this is a
-`Key`, not a `str`), `Directive.content` (fixed to `USE_STRICT`, an enum member). So the
+`Key`, not a `str`). So the
 *effective* list is two: a string literal's characters and a regexp pattern.
 
 ## 14. `il/program.py`
@@ -1677,6 +1678,58 @@ Java-type difference only in four and no difference in one. So an hour gives wha
 gave: no hard verdict that is the second interpreter's own. 855 Java-type signatures name it
 or all three.
 
+**The IL census and what it called for (2026-12-24 to 29).** `scripts/il_census.py` counts, over
+N generated programs and their mutation lineages and without running Rhino, every operation
+class, every value of every boolean or enum field and every kind of pattern target, and prints
+what is at zero; `tests/il/test_il_census.py` fails on a zero that is not on its list with a
+reason (off on purpose, off on this target, sampling). What it found was of two kinds. Forms
+the IL could say and no generator drew: optional method calls, optional element reads and
+deletes, a bare `return` and `yield`, generator methods and computed members of object
+literals, `Object.defineProperty` by index or computed key, member targets and nested patterns
+in a destructuring assignment, a `const` in a for-each head, a repeat loop that hides its
+counter. And generators that were registered and never fired, because they need a loop or a
+function around them and were a few entries in a pool of 1,400: `strategies.one_statement`
+draws one of them one statement in twelve where such a context is open. `Directive` is deleted
+(the functions' `strict` flag says it); `CreateNamedVariable` is the one class nothing emits.
+
+The standard long run with them, on the commit and the configuration of `v2-long-2026-12-23`
+(upstream `d98cf9da4e`, three modes), and the first one on 1.9.2 (two modes), which is part of
+the standard from here on. One run each, one after the other; macOS's own storage scan was
+running during the first, so its rate is low:
+
+| | `v2-long-2026-12-23` | `census-long-2026-12-29` | `census-long-2026-12-29-192` (1.9.2) |
+|---|---|---|---|
+| lines | 64.9 % (35,003 of 53,925) | 65.0 % (35,051) | 68.1 % (30,299 of 44,511) |
+| branches | 56.6 % (16,797 of 29,651) | 56.8 % (16,828) | 59.7 % (15,271 of 25,584) |
+| programs run | 103,324 (28.7 a second) | 93,028 (25.8 a second) | 119,895 (33.3 a second) |
+| corpus entries | 2,422 | 2,363 | 2,365 |
+| hard records | 40 | 41 | 81 |
+| new findings (recorded as found, not shrunk) | 32 (10) | 31 (10) | 90 (7) |
+| engine262 | compiled wrong 13, interpreter wrong 4, not judged 5 | compiled wrong 13, interpreter wrong 5, not judged 2, Rhino extension 1 | interpreter wrong 45, compiled wrong 25, all wrong 4, not judged 9 |
+| Java-type signatures | 1,240 | 1,112 | 1,149 |
+
+Forty-eight lines more with a tenth fewer programs is no gain that one pair of runs can show;
+the spread between runs is still unmeasured. By class it is not noise all the same: the
+classes that turn a program into code gained (`optimizer.BodyCodegen` 17 lines,
+`interpreterv2.Compiler` 13, `Interpreter` 13, `CodeGenerator` 12, `Parser` 10, `IRFactory` 9)
+and the library lost, as it does with fewer programs (`ScriptableObject` 20, `Node` 20,
+`regexp.NativeRegExp` 15). The census's forms are syntax; what they reach is small because the
+two back ends already compiled their plain forms. The second interpreter again stands alone
+on no hard verdict: two records name it alone and one all three, all the order of a Java
+object's members between JVMs.
+
+What the two runs found (`docs/findings-explained.md` section 6, last row): five new
+regression files, all from the 1.9.2 hour, three of which fail on upstream as well: compiled
+code fails to compile an array pattern with a default over a number, a regexp crashes every
+mode, a write to a Java list at index 2^31-1 crashes every mode, and on 1.9.2 an array literal
+with empty slots beside spreads crashes and a number spread into one copies Java members. The
+rest read so far are written-up families; 52 of the 1.9.2 hour's 81 hard records hold a
+`super` reference, and those read are the interpreter's family of 5.1 through updates and
+compound and logical assignments (`++super.k`, `super.k ^= v`, `super.__proto__ ??= v`), one
+signature per value. A crash seen 115 times on
+upstream is the labelled `for` of 5.11 inside `Function(text)`, where the shrinkers cannot
+reach. Not read: the records over 25 lines that did not match a family by signature.
+
 ## 27. Open items
 
 - The second interpreter was run for 27 minutes once and for an hour once. Its two differences (5.16) are not read
@@ -1715,12 +1768,13 @@ or all three.
   (794) no class has more than 720 and no method more than 110.
 - The two campaigns of 2026-12-21 are triaged no further than the Symbol computed key
   (`docs/findings-explained.md` section 5.14).
-- What no generator draws although the IL can say it, from a first count over 600 programs and
-  150 lineages: optional calls of methods and optional element reads and deletes, generator
-  methods and computed members in object literals, member targets in patterns, a bare `return`
-  and a bare `yield`, `Object.defineProperty` with an index or a computed key. Five operation
-  classes are emitted by nothing (`LoopBreak`, `LoopContinue`, `SwitchBreak`, `Directive`,
-  `CreateNamedVariable`).
+- What no generator draws although the IL can say it is the list in
+  `tests/il/test_il_census.py`: spread calls (Rhino crashes), three forms 1.9.2 does not
+  parse, and `CreateNamedVariable`, to be wired with a generator for names found dynamically.
+- The shrinkers do not work inside a string that holds code or inside a regexp pattern: a
+  finding in `Function(text)` stays a long string, and a regexp that crashes stays as drawn
+  (two of the campaign of 2026-12-29).
+- The run-to-run spread of a campaign is unmeasured; every coverage figure is one run.
 - A fault both modes share is invisible to the loop. Five are known, none found by it (two
   numeric-key faults in object patterns read off the parser, `o["g"]?.()`, three regexps the
   spec allows, a regexp literal in a class file).

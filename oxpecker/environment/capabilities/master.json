@@ -1494,6 +1494,13 @@
    "supported": true,
    "verdict": "equal"
   },
+  "for-each-const": {
+   "compiled": "ok",
+   "detail": "",
+   "interpreted": "ok",
+   "supported": true,
+   "verdict": "equal"
+  },
   "for-of": {
    "compiled": "ok",
    "detail": "",

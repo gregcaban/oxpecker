@@ -1179,8 +1179,8 @@ def verify(code: Sequence[Instruction], *, strict: bool = False,
             switch_defaults.pop()
         if isinstance(op, O.BeginWith) and an.strict_at[i]:
             raise InvalidProgram("strict", "with in strict code", i)
-        if isinstance(op, O.Directive) and op.kind is O.DirectiveKind.USE_STRICT and an.function_of[i] is not None:
-            params = getattr(code[an.function_of[i]].op, "parameters", None)
-            if params is not None and (params.has_rest or params.default_indices or params.destructuring):
-                raise InvalidProgram("strict", "a strict directive needs a simple parameter list (no rest, defaults or patterns)", i)
+        if getattr(op, "strict", False):                # a function that says "use strict" itself
+            params = op.parameters
+            if params.has_rest or params.default_indices or params.destructuring:
+                raise InvalidProgram("strict", "a strict function needs a simple parameter list (no rest, defaults or patterns)", i)
     return an

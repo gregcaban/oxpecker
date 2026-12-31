@@ -200,6 +200,12 @@ FILE...` does by hand.
 | `scripts/campaign.sh start NAME HOURS [--fresh] [fuzz flags]` | the loop with its defaults and whatever flags are given, on the current target, seeded with the previous campaign's corpus minimised unless `--fresh` |
 | `scripts/campaign.sh status NAME`, `stop`, `extract`, `reduce` | progress and coverage, stopping, findings as files, replay and `oxpecker shrink` |
 
+A change to the generators is measured with the long run twice, one after the other and with
+nothing else running: `scripts/campaign.sh long NAME`, then
+`OXPECKER_RHINO=1.9.2 scripts/campaign.sh long NAME-192` (two modes there, the rest the same).
+Both are reported: the release is what embedders run, and its coverage and findings do not follow
+from upstream's.
+
 `scripts/nightly.sh` is a ten-minute `oxpecker fuzz` with the defaults on the default target,
 beside the regression tests and the corpus replays. CI runs no campaign: it runs the test suite
 on `1.9.2` with engine262 installed, and on `master` and `master-next` without it, neither of

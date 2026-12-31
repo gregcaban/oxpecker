@@ -56,6 +56,8 @@ SYNTAX: dict[str, str] = {
     "pattern-computed-key": "var k = 'a'; var {[k]: v} = {a: 1};", "pattern-member-target": "var o = {}; [o.a, o[0]] = [1, 2];",
     "pattern-object-assign": "var a, b; ({a, b: b} = {a: 1, b: 2});", "for-of-destructure": "for (var [a, b] of [[1, 2]]) {}",
     "catch-destructure": "try { throw [1]; } catch ([a]) {}", "optional-catch": "try {} catch {}",
+    # a const as the variable of a for-in or for-of head: a SyntaxError on Rhino 1.9.2
+    "for-each-const": "for (const x of [1]) {} for (const k in {a: 1}) {}",
 }
 
 

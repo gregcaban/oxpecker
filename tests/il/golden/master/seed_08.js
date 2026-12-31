@@ -1,71 +1,86 @@
+// [undefined]
+let v0 = undefined;
 // [builtin_object_instance]
-var n1 = 16;
-var arr3 = new Array(n1);
-const f4 = Set;
-var o5 = new f4();
+let f2 = Array;
+var arr3 = new f2(16);
+let f4 = Set;
+new f4();
+// [string]
+let s6 = "-0";
+let s7 = "򄵵ÅMþ";
 // [do_while_loop]
 let n9 = 0;
 do {
-    var f11 = function (p12, p13) {
-        let n14 = 10;
-        var n15 = n14;
-        var n16 = 10;
-        let n17 = n16;
-        n15 += n17;
-        n17 = ~p13;
-        const n19 = p12 % n17;
-        n17 = n19;
-        n17 = ~n17;
-        let n21 = ~n17;
-        n15 = n21;
-        const n22 = n15 + n17;
-        return n22;
+    let arr11 = [];
+    var arr12 = arr11;
+    var f13 = function (p14) {
+        let n15 = 10.5;
+        const n16 = n15;
+        var n19 = p14 + 1;
+        let v20 = n16++;
+        var v21 = v20;
+        return n16 + n19;
     };
-    var f23 = function (p24, p25) {
-        var f26 = () => {
-        };
-        var n28 = 10;
-        let n29 = 10;
-        let n30 = n29;
-        n28 += n30;
-        n30 = ~p25;
-        n30 = p24 % n30;
-        n30 = ~n30;
-        let n34 = ~n30;
-        n28 = n34;
-        return n28 + n30;
+    var n23 = 1;
+    try {
+        var v24 = f13(n23);
+        let n25 = arr12.push(v24);
+    } catch (e26) {
+        var v27 = e26.name;
+        let n28 = arr12.push(v27);
+    }
+    var n29 = 1000000000000.0;
+    try {
+        arr12.push(f13(n29));
+    } catch (e32) {
+        arr12.push(e32.name);
+    }
+    arr11[6] >>>= 16;
+    n9++;
+} while ((() => {
+    const b37 = n9 < 5;
+    return b37;
+})());
+__probe("step", n9, s7, s6, f4, arr3, f2);
+// [binary]
+var n38 = n9 | s7;
+__probe("step", n38, n9, s7, s6, f4, arr3);
+// [regexp_constructor]
+const o42 = RegExp("\\u0130(?:(?<=.\\u00E9[\\w0]\\P{White_Space}|\\..[\\s]\\(|A))", "iu");
+let s43 = "İ\nİ";
+var v44 = o42.exec(s43);
+const v45 = v44;
+__probe("step", v45, v44, s43, o42, n38, n9);
+// [update]
+n9 %= 0o33010;
+__probe("step", v45, v44, s43, o42, n38, n9);
+// [array]
+const arr47 = [16, RegExp];
+function f48(p49, p50 = arr47, p51) {
+    let v52 = v45[42];
+    return v0;
+}
+function f53(p54, p55, p56, p57) {
+    const n58 = --n9;
+    var o60 = {
+        __proto__: p56,
+        m() {
+            super.d %= 0;
+        },
     };
-    let n36 = 7;
-    const v37 = f11(n36, "-0");
-    const arr39 = [v37, f23(n36, "-0")];
-    var arr40 = arr39;
-    var n41 = n9++;
-} while (n9 < 0);
-__probe("step", n9, o5, f4, arr3, n1);
-// [builtin_object_instance]
-const f44 = Map;
-var o45 = new f44();
-__probe("step", o45, f44, n9, o5, f4, arr3);
-// [api_method_call]
-let v46 = o5.clear();
-__probe("step", v46, o45, f44, n9, o5, f4);
-// [callback_property]
-arr3.valueOf = f44;
-__probe("step", v46, o45, f44, n9, o5, f4);
-function f47(p48, p49, p50) {
-    arr3 in p50;
-    return f44;
+    var s61 = "m";
+    var v62 = o60[s61]();
+    const arr63 = [];
+    [p56, v62];
+    return "\\u0130(?:(?<=.\\u00E9[\\w0]\\P{White_Space}|\\..[\\s]\\(|A))";
 }
-function f52({prototype: p53, [f4]: {valueOf: {42: p54, 0: p55, [0]: p56} = arr3, ...p57} = o45, e: {toJSON: p58} = o45} = o5, p59) {
-    var v60 = p54[42];
-    return undefined;
+for (let i65 = 0; i65 < 10; i65++) {
+    var v67 = f48(v44, v44, s7);
 }
-for (let i61 = 0; i61 < 100; i61++) {
-    f47("-0", "򄵵ÅMþ", o45);
+for (let i68 = 0; i68 < 10; i68++) {
+    const s70 = f53(s43, 16, arr3, arr47);
 }
-for (let i64 = 0; i64 < 100; i64++) {
-    const v66 = f52(o45, i64);
-}
-__probe("warm", f52, f47, v46, o45, f44, n9);
-f52(o5, n1);
-f47("򄵵ÅMþ", "򄵵ÅMþ", o45);
+__probe("warm", f53, f48, arr47, v45, v44, s43);
+let s71 = f53(s43, n38, v44, arr47);
+f48(arr47, arr47, "\\u0130(?:(?<=.\\u00E9[\\w0]\\P{White_Space}|\\..[\\s]\\(|A))");
+__probe("end", s71, f53, f48, arr47, v45, v44);

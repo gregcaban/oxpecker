@@ -1,84 +1,66 @@
-// [array]
-var arr2 = [1000000000.0];
-const arr3 = [arr2, arr2];
-// [builtin_function]
-let f4 = Number;
-__probe("step", f4, arr3, arr2);
-// [type_test]
-let s6 = typeof 256;
-const s7 = "symbol";
-var b8 = s6 === s7;
-__probe("step", b8, s7, s6, f4, arr3, arr2);
-// [prototype_overwrite]
-var o10 = new Object();
-Object.setPrototypeOf(arr2, o10);
-__probe("step", o10, b8, s7, s6, f4, arr3);
+// [float]
+let n0 = 1000000000.0;
 // [integer]
-const n13 = 0o1363;
-__probe("step", n13, o10, b8, s7, s6, f4);
-// [builtin_object_instance]
-var f14 = WeakSet;
-var o15 = new f14();
-__probe("step", o15, f14, n13, o10, b8, s7);
-// [numeric_local_type_flip]
-var f16 = function (p17, p18) {
-    const n19 = 1000;
-    let v20 = n19;
-    const n21 = 1000;
-    var v22 = n21;
-    v20 += v20;
-    v20 = Math.imul(v22, p17);
-    v20 = 3197n;
-    v22 = v20 + v20;
-    var arr27 = [v20, v22];
-    return arr27;
+var n1 = 256;
+// [array]
+var arr2 = [n0];
+var arr3 = [arr2, arr2];
+// [builtin_function]
+var f4 = Number;
+// [string]
+let s5 = "è\\å\u001e򯬟";
+__probe("step", s5, f4, arr3, arr2, n1, n0);
+// [prototype_overwrite]
+!n1;
+var f7 = Object;
+var o8 = new f7();
+let o10 = Object.setPrototypeOf(arr2, o8);
+__probe("step", o10, o8, f7, s5, f4, arr3);
+// [arrow_function]
+var f11 = (p12, p13, p14, ...p15) => {
+    function f16(p17, p18) {
+        var n19 = 2;
+        var v20 = p17 * n19;
+        let n21 = 0;
+        const v22 = p18 | n21;
+        return v20 + v22;
+    }
+    var arr24 = [];
+    var arr25 = arr24;
+    var n26 = 3;
+    let n27 = 1000;
+    function f28() {
+        return f16(n26, n27);
+    }
+    var v30 = f28();
+    arr25.push(v30);
+    const n32 = 9007199254740992.0;
+    let v33 = f16(n32);
+    const n34 = arr25.push(v33);
+    const v35 = f16(n26, n27, p12);
+    arr25.push(v35);
+    var v37 = f16();
+    const n38 = arr25.push(v37);
+    const n39 = 0b1111111111111111;
+    return Object;
 };
-var arr28 = [];
-var arr29 = arr28;
-const n31 = 256;
-try {
-    arr29.push(f16(1000, n31));
-} catch (e34) {
-    var v35 = e34.name;
-    const n36 = arr29.push(v35);
+__probe("step", f11, o10, o8, f7, s5, f4);
+function f41(p42, p43, p44) {
+    [128, 10, 2, 10, 0];
+    arr3 > arr2;
+    return f11;
 }
-const n38 = 2.2250738585072014e-308;
-try {
-    var arr39 = f16(1.7976931348623157e+308, n38);
-    var n40 = arr29.push(arr39);
-} catch (e41) {
-    var v42 = e41.name;
-    arr29.push(v42);
+function f49(p50, p51, p52, ...p53) {
+    p53.flatMap(f4, p50);
+    return arr3;
 }
-try {
-    arr29.push(f16(arr29, 255));
-} catch (e47) {
-    let v48 = e47.name;
-    arr29.push(v48);
+for (let i55 = 0; i55 < 10; i55++) {
+    let f57 = f41(f4, n1, i55);
 }
-__probe("step", n38, n31, arr29, arr28, f16, o15);
-// [typed_array]
-let n51 = 3;
-var o52 = new Uint16Array(n51);
-__probe("step", o52, n51, n38, n31, arr29, arr28);
-function f54(p55, p56, p57, p58) {
-    var s59 = p56.toWellFormed();
-    let s60 = s59;
-    return o10;
+for (let i58 = 0; i58 < 10; i58++) {
+    let arr60 = f49(s5, s5, n0, f41, f41, f41);
 }
-function f61(p62, p63 = Object) {
-    let f64 = Uint16Array;
-    var o66 = new f64(1);
-    o15.__proto__;
-    return 256;
-}
-for (let i68 = 0; i68 < 10; i68++) {
-    f54(s7, s7, arr2, f16);
-}
-for (let i71 = 0; i71 < 100; i71++) {
-    let n73 = f61(f61, Object);
-}
-__probe("warm", f61, f54, o52, n51, n38, n31);
-var n74 = f61(f16);
-var o75 = f54(s7, "è\\å\u001e򯬟", arr28, b8);
-__probe("end", o75, n74, f61, f54, o52, n51);
+__probe("warm", f49, f41, f11, o10, o8, f7);
+const arr61 = f49(f41, "", n0, f4, Object, f49);
+f41(f41, n0, n1);
+__probe("end", arr61, f49, f41, f11, o10, o8);

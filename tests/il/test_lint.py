@@ -50,7 +50,8 @@ def string_constants(tree: ast.AST):
         if isinstance(node, ast.Call):
             callee = node.func
             name = callee.attr if isinstance(callee, ast.Attribute) else getattr(callee, "id", "")
-            if name in ("load_string", "generator", "value_maker", "template", "note", "sampled_from_strings"):
+            # (`syntax_ok` takes a capability key, as `generator(syntax=)` does: "for-each-const" is a name)
+            if name in ("load_string", "generator", "value_maker", "template", "note", "sampled_from_strings", "syntax_ok"):
                 for a in node.args:
                     for c in ast.walk(a):
                         if isinstance(c, ast.Constant):

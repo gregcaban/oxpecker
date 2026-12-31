@@ -1,84 +1,55 @@
 // [builtin_object_instance]
-var o1 = new WeakSet();
-// [string]
-const s2 = "-0";
+const f0 = WeakSet;
+var o1 = new f0();
 // [callback_property]
-o1.valueOf = WeakSet;
-__probe("step", s2, o1);
-// [numeric_local_type_flip]
-function f3(p4, p5) {
-    let v7 = 256;
-    var v9 = 256;
-    let n10 = 1000;
-    var n11 = n10;
-    let n12 = -p5;
-    n11 = n12;
-    v9 += p4;
-    n11 += n11;
-    var n13 = n11 * v9;
-    v7 = n13;
-    v9 = o1;
-    const v14 = v9 + v9;
-    v7 = v14;
-    var arr15 = [v7, v9, n11];
-    return arr15;
+o1.valueOf = f0;
+__probe("step", o1, f0);
+// [property_site_shape_change]
+var o4 = { a: 1000 };
+let o5 = o4;
+var f6 = function (p7) {
+    return p7.a + 1;
+};
+const arr12 = [];
+for (let i13 = 0; i13 < 3; i13++) {
+    var n16 = arr12.push(f6(o5));
 }
-const arr16 = [];
-const arr17 = arr16;
-var n18 = 1;
-var n19 = 3;
-try {
-    const arr20 = f3(n18, n19);
-    const n21 = arr17.push(arr20);
-} catch (e22) {
-    arr17.push(e22.name);
+const arr17 = [256];
+o5 = arr17;
+var n19 = arr12.push(f6(o5));
+__probe("step", n19, arr17, arr12, f6, o5, o4);
+// [type_test]
+var s20 = typeof o5;
+s20 === "number";
+__probe("step", s20, n19, arr17, arr12, f6, o5);
+// [for_of_loop]
+for (let i23 of o5) {
 }
-var n25 = 0.5;
-let n26 = 1e+21;
-try {
-    var arr27 = f3(n25, n26);
-    arr17.push(arr27);
-} catch (e29) {
-    const v30 = e29.name;
-    arr17.push(v30);
+__probe("step", s20, n19, arr17, arr12, f6, o5);
+// [regexp_tree]
+var o25 = /a/gy;
+__probe("step", o25, s20, n19, arr17, arr12, f6);
+// [computed_property_update]
+o5[n19] *= n19;
+__probe("step", o25, s20, n19, arr17, arr12, f6);
+o25[-2];
+function f28(p29 = f6, p30) {
+    p30 /= p30;
+    var v33 = JSON.stringify(o4);
+    JSON.parse(v33);
+    return v33;
 }
-try {
-    arr17.push(f3(WeakSet, 2147483647));
-} catch (e35) {
-    let v36 = e35.name;
-    arr17.push(v36);
+function f35(p36, p37, p38, p39) {
+    f28 |= f28;
+    n19 & p36;
+    return arr17;
 }
-__probe("step", n26, n25, n19, n18, arr17, arr16);
-// [int_array]
-let arr38 = [3, 1073741824];
-__probe("step", arr38, n26, n25, n19, n18, arr17);
-function f39(p40, ...p41) {
-    arr38[n26] -= n19;
-    arr17["!"] = p41;
-    return p40;
+for (let i41 = 0; i41 < 100; i41++) {
+    f28(s20);
 }
-function f42(p43, p44) {
-    var f45 = function (p46) {
-        const v47 = p46.raw;
-        let v48 = v47;
-        __probe("step", v48, v47, p46, f45, p44, p43);
-        return p46;
-    };
-    let arr49 = f45`10${o1}é`;
-    let arr50 = arr49;
-    var f51 = function () {
-        return arr50;
-    };
-    var v52 = arr50.find(f39, s2);
-    return f45;
+for (let i44 = 0; i44 < 100; i44++) {
+    let arr46 = f35(arr17, "-0", 1000, f35);
 }
-for (let i53 = 0; i53 < 10; i53++) {
-    let f55 = f39(f42);
-}
-for (let i56 = 0; i56 < 10; i56++) {
-    let f58 = f42(n18, s2);
-}
-__probe("warm", f42, f39, arr38, n26, n25, n19);
-f42(2147483647, s2);
-let f60 = f39(f39);
-__probe("end", f60, f42, f39, arr38, n26, n25);
+__probe("warm", f35, f28, o25, s20, n19, arr17);
+f35(arr17, s20, n19, f6);
+f28(n19, 958, 1000);

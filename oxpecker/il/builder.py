@@ -522,9 +522,6 @@ class Builder:
     def throw(self, value: Var) -> None:
         self.emit(O.ThrowException(), [value])
 
-    def directive_strict(self) -> None:
-        self.emit(O.Directive())
-
     def probe(self, label: O.ProbeLabel = O.ProbeLabel.STEP, number: int = 0) -> None:
         self.emit(O.Probe(label, number))
 

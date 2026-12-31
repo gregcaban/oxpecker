@@ -1,31 +1,28 @@
-// [boolean]
-var b2 = true;
-let b3 = true;
-__probe("step", b3, b2);
+// [null]
+var v0 = null;
+// [string]
+const s4 = "😀";
+__probe("step", s4, v0);
 // [number_computation]
-null || null;
+v0 || v0;
+const o7 = Math;
 var n8 = 256;
-n8 + Math;
-const n10 = +Math;
-var n11 = Math.max(Math, n8);
-__probe("step", n11, n10, n8, b3, b2);
-// [binary]
-var n12 = n11 - b3;
-__probe("step", n12, n11, n10, n8, b3, b2);
-// [number_computation]
-Math[6];
-let n17 = 7;
-var n19 = b2 * +Math;
-var n20 = +n19;
-Math.pow(Math, 2147483647);
-var n23 = Math.trunc(Math.floor(2147483647));
--n20;
-__probe("step", n23, n20, n19, n17, n12, n11);
-let o25 = Math;
-var n27 = +n11;
-let n28 = o25.sqrt(n19);
-const n29 = o25.sqrt(4294967294);
-let n30 = n27 >> 4294967294;
-const n31 = ~n19;
-const n32 = o25.trunc(n19);
-__probe("step", n32, n31, n30, n29, n28, n27);
+const v9 = n8 + o7;
+var n10 = +o7;
+var n11 = o7.max(o7, n8);
+__probe("step", v9, n8, o7, s4, v0);
+// [typed_array_from]
+n11 - true;
+o7[6];
+const n16 = 16;
+const o17 = new ArrayBuffer(n16);
+const o18 = o17;
+let n19 = 0;
+var n20 = 1;
+var o22 = new Int32Array(o18, n19, n20);
+const o23 = o22;
+const v25 = o23.byteLength;
+var v26 = o23.buffer;
+const v27 = v26;
+__probe("step", v27, v26, v25, o23, o22, n20);
+o7 % n10;

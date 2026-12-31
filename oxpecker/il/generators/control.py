@@ -21,6 +21,13 @@ from ..types import ANY, BOOLEAN, OBJECT, Type
 LOOP_DECLARATIONS = st.sampled_from((DeclarationKind.VAR, DeclarationKind.LET))   # a for-header variable is reassigned by the afterthought
 
 
+def each_declarations() -> st.SearchStrategy[DeclarationKind]:
+    """The variable of a for-in or for-of head is bound anew each round, so it can be a const,
+    where the target parses one there (Rhino 1.9.2 does not)."""
+    kinds = (DeclarationKind.VAR, DeclarationKind.LET, DeclarationKind.LET)
+    return st.sampled_from(kinds + (DeclarationKind.CONST,) if syntax_ok("for-each-const") else kinds)
+
+
 def loop_labels(b: Builder) -> list[Var]:
     """Visible labels of enclosing loops (not of blocks, ifs or switches: `break label` to those is
     a BlockBreak, and `continue label` needs a loop)."""
@@ -106,7 +113,7 @@ def complex_for_loop(draw, b: Builder) -> None:
 @st.composite
 def for_in_loop(draw, b: Builder, obj: Var) -> None:
     """`for (var k in obj) {...}`."""
-    with b.for_each(ForEachKind.IN, obj, declaration=draw(LOOP_DECLARATIONS)):
+    with b.for_each(ForEachKind.IN, obj, declaration=draw(each_declarations())):
         draw(nested(b))
 
 
@@ -114,15 +121,15 @@ def for_in_loop(draw, b: Builder, obj: Var) -> None:
 @st.composite
 def for_of_loop(draw, b: Builder, iterable: Var) -> None:
     """`for (var x of iterable) {...}`."""
-    with b.for_each(ForEachKind.OF, iterable, declaration=draw(LOOP_DECLARATIONS)):
+    with b.for_each(ForEachKind.OF, iterable, declaration=draw(each_declarations())):
         draw(nested(b))
 
 
 @generator("repeat_loop", family="control", weight=10, block=True, source="CodeGenerators.swift:2982")
 @st.composite
 def repeat_loop(draw, b: Builder) -> None:
-    """`for (let i = 0; i < n; i++) {...}` for a drawn n."""
-    with b.repeat(draw(st.integers(2, 100)), declaration=draw(LOOP_DECLARATIONS)):
+    """`for (let i = 0; i < n; i++) {...}` for a drawn n; one in five with a counter the body cannot name."""
+    with b.repeat(draw(st.integers(2, 100)), counter=not draw(maybe(0.2)), declaration=draw(LOOP_DECLARATIONS)):
         draw(nested(b))
 
 
@@ -131,7 +138,7 @@ def repeat_loop(draw, b: Builder) -> None:
 def loop_break(draw, b: Builder) -> None:
     """`break` or `break label` inside a loop."""
     labels = loop_labels(b)
-    if labels and draw(maybe(0.2)):
+    if labels and draw(maybe(0.5)):
         b.break_(pick(draw, labels))
     else:
         b.break_()
@@ -142,7 +149,7 @@ def loop_break(draw, b: Builder) -> None:
 def loop_continue(draw, b: Builder) -> None:
     """`continue` or `continue label` inside a loop."""
     labels = loop_labels(b)
-    if labels and draw(maybe(0.2)):
+    if labels and draw(maybe(0.5)):
         b.continue_(pick(draw, labels))
     else:
         b.continue_()
@@ -197,7 +204,7 @@ def conditional_throw(draw, b: Builder, cond: Var) -> None:
         b.throw(draw(variable(b)))
 
 
-@generator("block_statement", family="control", weight=1, block=True, source="CodeGenerators.swift:3338")
+@generator("block_statement", family="control", weight=4, block=True, source="CodeGenerators.swift:3338")
 @st.composite
 def block_statement(draw, b: Builder) -> None:
     """A bare block `{ ... }`, possibly labelled and broken out of."""
@@ -216,6 +223,9 @@ def switch(draw, b: Builder, value: Var) -> None:
         for c in cases:
             with sw.case(c, falls_through=draw(maybe(0.1))):
                 draw(nested(b))
+                if draw(maybe(0.25)):             # a break of its own, with statements after it that never run
+                    b.switch_break()
+                    draw(nested(b))
         if draw(maybe(0.5)):
             with sw.default(falls_through=draw(maybe(0.1))):
                 draw(nested(b))
