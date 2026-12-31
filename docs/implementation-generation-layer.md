@@ -342,6 +342,16 @@ by rarity among the regressions, with class tokens such as `<compound-assign>` a
 would also hide new bugs with a shared symptom. `oxpecker related FILE|DIR` labels existing
 findings the same way.
 
+Unconfirmed findings: the shrink process runs the modes in one JVM, the loop with `--workers`
+one JVM per mode. A hard verdict the shrink process does not see again when it runs the program
+(`fuzz.shrink_finding` answers `{"unconfirmed": verdict}`) is recorded in
+`findings/unconfirmed.jsonl` and `unconfirmed-<sig>.js` with both verdicts
+(`findings.record(unconfirmed=...)`, counter `findings-unconfirmed`), not in `hard.jsonl`:
+what differs between two JVMs, such as the order in which Rhino lists a Java object's members,
+is not a difference between modes. A finding that depends on timing lands there too, so the
+file is to be read, only after the hard ones. `oxpecker gen --run --shrink` groups a batch's
+hard verdicts by coarse signature and shrinks the shortest program of each (`cli._shrink_hard`).
+
 Corpus minimisation (`oxpecker/cmin.py`, `oxpecker cmin SRC -o DEST`): afl-cmin's choice. Every
 entry of SRC is rebuilt and run once with `coverage_hits` (request `coverageHits`: every probe
 the run hit, one base64 bitmap per class, `Outcome.hitProbes`); `choose` then takes the entries

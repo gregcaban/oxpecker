@@ -158,7 +158,7 @@ def literal_prototype(b: Builder, proto: Var) -> None:
 @st.composite
 def property_retrieval(draw, b: Builder, obj: Var) -> Var:
     """`obj.key`, with `?.` when the receiver may be nullish."""
-    optional = draw(maybe(0.5)) and b.type_of(obj).MayBe(NULLISH)
+    optional = draw(maybe(0.5)) and b.type_of(obj).MayBe(NULLISH) and syntax_ok("optional-chaining")
     return b.get_property(obj, draw(a_key(b, obj)), optional=optional)
 
 

@@ -179,15 +179,33 @@ def array_literal(holes: tuple[int, ...], items: list[str]) -> str:
     return "[" + ", ".join(slots) + ("," if slots and slots[-1] == "" else "") + "]"
 
 
+TEMPLATE_ESCAPES = {"\t": "\\t", "\r": "\\r", "\b": "\\b", "\f": "\\f", "\v": "\\v", "'": "\\'", '"': '\\"'}
+
+
 def spell_template_part(value: str) -> str:
+    """The text of a template part, spelled with the escapes of the template grammar where there
+    is one, so that the lexer's escape paths run: a newline stays a line break in the source,
+    a carriage return must be an escape (a raw one is read as a newline), the other control
+    characters are `\\t`-style or `\\xHH`, NUL is `\\0` unless a digit follows, Latin-1 letters
+    are `\\xHH`, the line and paragraph separators `\\uHHHH`, and a character past U+FFFF is
+    `\\u{...}`. The cooked value is the part; the raw text a tag sees is this spelling."""
     out = []
     for i, ch in enumerate(value):
+        code = ord(ch)
         if ch == "`" or ch == "\\":
             out.append("\\" + ch)
         elif ch == "$" and value[i + 1: i + 2] == "{":
             out.append("\\$")
-        elif 0xD800 <= ord(ch) <= 0xDFFF:
-            out.append(f"\\u{ord(ch):04x}")
+        elif ch in TEMPLATE_ESCAPES:
+            out.append(TEMPLATE_ESCAPES[ch])
+        elif ch == "\0" and not value[i + 1: i + 2].isdigit():
+            out.append("\\0")
+        elif code < 0x20 and ch != "\n" or 0x7F <= code <= 0xFF:
+            out.append(f"\\x{code:02X}")
+        elif 0xD800 <= code <= 0xDFFF or code in (0x2028, 0x2029):
+            out.append(f"\\u{code:04x}")
+        elif code > 0xFFFF:
+            out.append(f"\\u{{{code:X}}}")
         else:
             out.append(ch)
     return "".join(out)
@@ -1043,7 +1061,13 @@ def _lift_range(code: tuple[Instruction, ...], start: int, end: int, an: Analysi
             frames[-1] += 1
         elif isinstance(op, O.BeginCatch):
             w.leave_block()
-            w.emit_raw(f"}} catch ({w.declare(instr.inner_output())}) {{")
+            if not op.binding:
+                w.emit_raw("} catch {")
+            elif op.pattern is None:
+                w.emit_raw(f"}} catch ({w.declare(instr.inner_output())}) {{")
+            else:
+                target, _ = _pattern_text(w, op.pattern, list(instr.inner_outputs), [], declare=True)
+                w.emit_raw(f"}} catch ({target}) {{")
             w.enter_block()
         elif isinstance(op, O.BeginFinally):
             w.leave_block()

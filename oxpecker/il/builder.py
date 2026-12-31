@@ -778,6 +778,23 @@ class TryFrame:
         yield instr.inner_output()
 
     @contextmanager
+    def catch_pattern(self, pattern: O.Pattern) -> Iterator[tuple[Var, ...]]:
+        """`catch ({message, name})`, `catch ([a, b])`: the names the pattern binds."""
+        if self._catch or self._finally:
+            raise BuilderError("catch comes once, before finally")
+        self._catch = self.handled = True
+        yield self.b.emit(O.BeginCatch(pattern)).inner_outputs
+
+    @contextmanager
+    def catch_unbound(self) -> Iterator[None]:
+        """`catch {`: what was thrown has no name."""
+        if self._catch or self._finally:
+            raise BuilderError("catch comes once, before finally")
+        self._catch = self.handled = True
+        self.b.emit(O.BeginCatch(binding=False))
+        yield None
+
+    @contextmanager
     def finally_(self) -> Iterator[None]:
         if self._finally:
             raise BuilderError("one finally per try")

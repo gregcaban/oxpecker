@@ -11,7 +11,7 @@ from typing import Callable
 from hypothesis import strategies as st
 
 from ..builder import Builder
-from ..environment import INTERESTING_FLOATS, INTERESTING_INTEGERS, INTERESTING_STRINGS, Builtins, Keys, Methods
+from ..environment import INTERESTING_FLOATS, INTERESTING_INTEGERS, INTERESTING_STRINGS, ORDINARY_KEYS, Builtins, Keys, Methods
 from ..ops import (INCREMENTS, BinaryOperator, Comparator, DeclarationKind, Lift, LoadFloat, LoadInteger, Parameters, PropertyFlag,
                    PropertyType, Radix, UnaryOperator)
 from ..program import Var
@@ -469,3 +469,45 @@ def negative_zero(draw, b: Builder) -> None:
         b.reassign(m, b.binary(m, p, BinaryOperator.MUL))
         b.do_return(b.call_method(b.builtin(Builtins.OBJECT), Methods.OBJECT_CTOR_IS, [b.binary(m, b.load_int(0), BinaryOperator.MUL), b.unary(UnaryOperator.MINUS, b.load_int(0))]))
     b.declare(b.call_function(f, [b.unary(UnaryOperator.MINUS, b.load_int(1))]))
+
+
+@generator("big_literal", family="compiler-targeted", weight=4, block=True)
+@st.composite
+def big_literal(draw, b: Builder) -> Var:
+    """An array or an object literal with more than ten members. Compiled code builds such a
+    literal in a method of its own where the variables are not in JVM registers: at the top of
+    the script, or in a function that needs an activation, which this one gets from a use of
+    `arguments`, from a function nested in it, or from a `catch` (BodyCodegen.visitArrayLiteral
+    and visitObjectLiteral; never inside a try or a for-in body, never in a generator)."""
+    n = draw(st.integers(11, 16))
+    as_array = draw(st.booleans())
+    names = draw(st.lists(st.sampled_from(ORDINARY_KEYS), max_size=n, unique=True))
+
+    def literal() -> Var:
+        values = [draw(variable(b)) for _ in range(n)]
+        if as_array:
+            return b.create_array(values)
+        with b.object_literal() as lit:
+            for i, value in enumerate(values):
+                if i < len(names):
+                    lit.add_property(names[i], value)
+                else:
+                    lit.add_element(i, value)
+        return lit.result
+
+    if draw(maybe(0.25)):
+        return b.declare(literal())
+    with b.plain_function(Parameters(0)) as (f, _):
+        how = draw(st.integers(0, 2))
+        if how == 0:
+            b.declare(b.arguments())
+        elif how == 1:
+            with b.plain_function(Parameters(0)) as (_inner, _):
+                b.do_return(draw(variable(b)))
+        else:
+            with b.try_() as t:
+                b.declare(b.typeof(draw(variable(b))))
+                with t.catch():
+                    pass
+        b.do_return(literal())
+    return b.declare(b.call_function(f, []))

@@ -3,6 +3,12 @@ pools ordered simplest-first, host entries present."""
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+
+import pytest
+
 from oxpecker.il import environment as env
 from oxpecker.il.environment import Builtin, Builtins, Keys, Method, Methods
 from oxpecker.il.types import ANY, BIGINT, INTEGER, NUMBER, STRING, Key, KeyKind
@@ -78,3 +84,32 @@ def test_attr_names():
 def test_syntax_support_is_read_from_the_table():
     assert "arrow" in env.SYNTAX_SUPPORTED and "class" not in env.SYNTAX_SUPPORTED
     assert env.PROBED_RHINO
+
+
+def test_syntax_keys_can_be_switched_off_for_a_process(monkeypatch):
+    """OXPECKER_WITHOUT_SYNTAX (the CLI's --without-syntax) takes keys out of what is drawn; it is
+    read when the capability table is loaded, so a process started with it draws without them."""
+    monkeypatch.delenv(env.WITHOUT_SYNTAX_ENV, raising=False)
+    assert env.without_syntax() == frozenset()
+    monkeypatch.setenv(env.WITHOUT_SYNTAX_ENV, "arrow, pattern-default")
+    assert env.without_syntax() == {"arrow", "pattern-default"}
+    monkeypatch.setenv(env.WITHOUT_SYNTAX_ENV, "arrow,no-such-form")
+    with pytest.raises(ValueError, match="no-such-form"):
+        env.without_syntax()
+    code = "from oxpecker.il import environment as e; print('arrow' in e.SYNTAX_SUPPORTED, 'for-of' in e.SYNTAX_SUPPORTED)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env=dict(os.environ, **{env.WITHOUT_SYNTAX_ENV: "arrow"}))
+    assert out.stdout.split() == ["False", "True"]
+
+
+def test_the_cli_flag_draws_without_the_form(tmp_path):
+    """`oxpecker gen --without-syntax optional-chaining`: no optional access or call in the programs' IL, where
+    the same seeds have some without the flag."""
+    def chains(*flags: str) -> int:
+        out = tmp_path / ("with" if flags else "plain")
+        subprocess.run([sys.executable, "-m", "oxpecker.cli", "gen", "-n", "40", "--seed", "1", "-o", str(out), *flags],
+                       capture_output=True, text=True, check=True)
+        return sum(p.read_text(encoding="utf-8").count("optional=True") for p in out.glob("*.il"))     # `?.` is also regexp text
+
+    assert chains() > 0
+    assert chains("--without-syntax", "optional-chaining") == 0

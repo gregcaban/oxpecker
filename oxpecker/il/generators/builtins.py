@@ -37,8 +37,8 @@ from ..environment import (
 )
 from ..ops import Parameters, ProbeLabel, UnaryOperator
 from ..program import Var
-from ..strategies import generator, instance, instance_maker, maybe, nested, pick, variable
-from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING
+from ..strategies import generator, instance, instance_maker, known, maybe, nested, pick, variable
+from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING, Key
 
 NUMBER_ARRAYS = tuple(c for c in TYPED_ARRAY_CONSTRUCTORS if "Big" not in c.name)
 ELEMENT_SIZE = {"Int8Array": 1, "Uint8Array": 1, "Uint8ClampedArray": 1, "Int16Array": 2, "Uint16Array": 2, "Float16Array": 2,
@@ -518,7 +518,7 @@ def generator_protocol(draw, b: Builder) -> None:
     yield) or inside a `yield*` over another generator."""
     with b.generator_function(Parameters(0)) as (inner, _):
         b.yield_(draw(variable(b)))
-        b.yield_(draw(variable(b)))
+        b.yield_(draw(variable(b)) if draw(maybe(0.7)) else None)      # a bare `yield` three times in ten
     with b.generator_function(Parameters(1), types=[ANY]) as (outer, (a,)):
         with b.try_() as t:
             got = b.declare(b.yield_(a))
@@ -545,3 +545,89 @@ def generator_protocol(draw, b: Builder) -> None:
         with t.catch():
             b.probe(ProbeLabel.CATCH)
     b.probe()
+
+
+# ------------------------------------------------------------------------------- arrays that are not dense
+ARRAY_WALKERS = ("SPLICE", "UNSHIFT", "JOIN", "INDEX_OF", "LAST_INDEX_OF")        # registry names of the methods called
+
+
+@generator("array_like_method", family="api", weight=6)
+@st.composite
+def array_like_method(draw, b: Builder) -> Var | None:
+    """`splice`, `unshift`, `join`, `indexOf` or `lastIndexOf` on a receiver that takes the
+    method off its fast path over a dense array: an object with a `length` and some index
+    members (through `Array.prototype.m.call`), an array written far past its end, an array
+    literal with empty slots, or an array whose `length` is not writable (the methods that
+    change it throw, caught)."""
+    form = draw(st.integers(0, 3))
+    values = draw(st.lists(variable(b), min_size=1, max_size=4))
+    if form == 0:
+        length = b.load_int(draw(st.sampled_from((0, 2, 3, 5, 9))))
+        with b.object_literal() as lit:
+            lit.add_property(Keys.LENGTH, length)
+            for i, value in zip(draw(st.lists(st.integers(0, 5), min_size=len(values), max_size=len(values), unique=True)), values):
+                lit.add_element(i, value)
+        receiver = lit.result
+    elif form == 1:
+        receiver = b.declare(b.create_array(values))
+        b.set_element(receiver, draw(st.sampled_from((20, 100, 5000))), draw(variable(b)))
+    elif form == 2:
+        receiver = b.declare(b.create_array(values + values, [draw(st.integers(0, len(values)))]))
+    else:
+        receiver = b.declare(b.create_array(values))
+        no = b.load_bool(False)
+        with b.object_literal() as fixed:
+            fixed.add_property(Key("writable"), no)
+        b.call_method(b.builtin(Builtins.OBJECT), Methods.OBJECT_CTOR_DEFINE_PROPERTY, [receiver, b.load_string(Keys.LENGTH.name), fixed.result])
+    name = draw(st.sampled_from(ARRAY_WALKERS))
+    if name == "SPLICE":
+        args = [b.load_int(draw(st.integers(0, 3))), b.load_int(draw(st.integers(0, 3))), *draw(st.lists(variable(b), max_size=2))]
+    elif name == "UNSHIFT":
+        args = draw(st.lists(variable(b), min_size=1, max_size=2))
+    elif name == "JOIN":
+        args = [_text(draw, b)] if draw(st.booleans()) else []
+    else:
+        args = [pick(draw, values)]
+    out = None
+    with b.try_() as t:
+        if form == 0:
+            prototype = b.get_property(b.builtin(Builtins.ARRAY), Keys.PROTOTYPE)
+            out = b.declare(b.call_method(b.get_property(prototype, Keys.get(name)), Methods.FUNCTION_CALL, [receiver, *args]))
+        else:
+            out = b.declare(b.call_method(receiver, Methods.get("ARRAY_" + name), args))
+        b.declare(b.get_property(receiver, Keys.LENGTH))
+        with t.catch():
+            b.probe(ProbeLabel.CATCH)
+    return out
+
+
+@generator("typed_array_copy", family="api", weight=5)
+@st.composite
+def typed_array_copy(draw, b: Builder) -> Var | None:
+    """`ta.set(source, offset)` from an array, from another typed array, from a part of itself and
+    from a view of another element size over the same buffer, and `ta.subarray(begin, end)`; the
+    offsets mostly fit, and one that does not is a RangeError, caught."""
+    ta = draw(known(b, TYPED_ARRAY))
+    if not b.type_of(ta).Is(TYPED_ARRAY):
+        ta = b.declare(b.construct(b.builtin(draw(st.sampled_from(NUMBER_ARRAYS))), [b.load_int(draw(st.sampled_from((8, 4, 16, 0))))]))
+    form = draw(st.integers(0, 4))
+    offset = [_small(draw, b)] if draw(maybe(0.7)) else []
+    out = None
+    with b.try_() as t:
+        if form == 0:
+            source = b.create_int_array(draw(st.lists(st.integers(-300, 300), min_size=1, max_size=4)))
+            out = b.declare(b.call_method(ta, Methods.TYPED_ARRAY_SET, [source, *offset]))
+        elif form == 1:
+            out = b.declare(b.call_method(ta, Methods.TYPED_ARRAY_SET, [draw(variable(b, draw(st.sampled_from((TYPED_ARRAY, STRING, ARRAY))))), *offset]))
+        elif form == 2:
+            part = b.declare(b.call_method(ta, Methods.TYPED_ARRAY_SUBARRAY, [_small(draw, b), _small(draw, b)]))
+            out = b.declare(b.call_method(ta, Methods.TYPED_ARRAY_SET, [part, *offset]))
+        elif form == 3:
+            other = b.declare(b.construct(b.builtin(draw(st.sampled_from(NUMBER_ARRAYS))), [b.get_property(ta, Keys.BUFFER)]))
+            out = b.declare(b.call_method(other, Methods.TYPED_ARRAY_SET, [ta, *offset]))
+        else:
+            out = b.declare(b.call_method(ta, Methods.TYPED_ARRAY_SUBARRAY, [_small(draw, b) for _ in range(draw(st.integers(0, 2)))]))
+            b.declare(b.get_property(out, Keys.LENGTH))
+        with t.catch():
+            b.probe(ProbeLabel.CATCH)
+    return out

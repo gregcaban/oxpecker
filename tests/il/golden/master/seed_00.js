@@ -42,5 +42,5 @@ __probe("step", v11, s10, o9, n7, o5, s3);
 o5[5] = o9;
 __probe("step", v11, s10, o9, n7, o5, s3);
 // [template_string]
-const s24 = `\\`;
+const s24 = `\xE9`;
 __probe("step", s24, v11, s10, o9, n7, o5);

@@ -3,8 +3,11 @@ names every registered generator."""
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
+
+import pytest
 
 import oxpecker.il.templates  # noqa: F401
 from oxpecker.cli import main, write_cases
@@ -51,3 +54,25 @@ def test_list_names_every_generator_and_template(capsys):
     out = capsys.readouterr().out
     for name in TEMPLATES:
         assert name in out
+
+
+@pytest.mark.slow
+def test_gen_run_shrink_groups_hard_verdicts_and_shrinks_the_shortest(tmp_path: Path, capsys):
+    """`gen --run --shrink` reads the hard verdicts by cause: two programs with one coarse
+    signature are one group, the shorter is shrunk to case.min.js, and a program that is no
+    finding when run again is listed apart."""
+    from oxpecker.cli import _shrink_hard
+
+    wrap = 'var n = 2147483647;\nn++;\n__probe("p", n);\n'   # compiled code wraps (docs/findings-explained.md)
+    short, long, fine = tmp_path / "case_0000.js", tmp_path / "case_0001.js", tmp_path / "case_0002.js"
+    short.write_text("var a = 1;\n" + wrap)
+    long.write_text("var a = 1;\nvar b = [a, a];\nvar c = b.length;\n" + wrap)
+    fine.write_text('var a = 1;\n__probe("p", a);\n')
+    args = argparse.Namespace(language_version=200, strict=False, wall_ms=5000, shrink_budget=60)
+    _shrink_hard([{"file": str(p)} for p in (short, long, fine)], args)
+    out = capsys.readouterr().out
+    assert "3 hard verdicts, 2 coarse signatures" in out
+    assert "not hard when run again" in out and "case_0002.js" in out
+    assert (tmp_path / "case_0000.min.js").read_text() == wrap
+    assert not (tmp_path / "case_0001.min.js").exists()
+    assert main(["gen", "-o", str(tmp_path / "g"), "-n", "2", "--seed", "3", "--family", "values", "--run", "--shrink"]) in (0, 1)

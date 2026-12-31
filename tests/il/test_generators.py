@@ -13,9 +13,11 @@ from oxpecker.il.analysis import verify
 from oxpecker.il.builder import Builder
 from oxpecker.il.lift import LiftOptions, lift
 from oxpecker.il.options import GenOptions
-from oxpecker.il.strategies import REGISTRY, lifting_choices, prefix, variable
+from oxpecker.il.strategies import REGISTRY, lifting_choices, prefix, run_generator, variable
 
-DRAWS = settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large,
+# derandomize: Hypothesis seeds a test at random unless told, and a generator whose rare branch must be
+# seen in 40 draws then failed one run in some (activation_pair's arrow function, numeric_local_type_flip)
+DRAWS = settings(max_examples=40, deadline=None, derandomize=True, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large,
                                                                          HealthCheck.filter_too_much])
 
 # What each generator must emit (design §7.7, §10 item 3): op classes that appear in every draw
@@ -130,6 +132,10 @@ def test_generator_alone_verifies_lifts_and_emits_its_operations(name):
     if draws == 0 and REGISTRY[name].context != ops.Context.JAVASCRIPT:
         pytest.skip(f"{name} needs a context the standalone harness does not open")
     assert draws > 0, f"{name} was never applicable"
+    seed = 0
+    while seed < 200 and not seen.issuperset(must_some):       # a rare branch: more draws, each from a seed that reproduces it
+        seen.update(type(i.op) for i in run_generator(name, seed).emitted)
+        seed += 1
     for cls in must_some:
         assert cls in seen, f"{name} never emitted {cls.__name__} in {draws} draws"
 

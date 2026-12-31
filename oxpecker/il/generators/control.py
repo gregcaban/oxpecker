@@ -11,12 +11,13 @@ from __future__ import annotations
 from hypothesis import strategies as st
 
 from ..analysis import LOOP_BODIES, Storage
+from .. import environment as env
 from ..builder import Builder
 from ..environment import Builtins
 from ..ops import BinaryOperator, Comparator, Context, DeclarationKind, ForEachKind, UnaryOperator
 from ..program import Var
-from ..strategies import generator, maybe, nested, pick, syntax_ok, variable
-from ..types import ANY, BOOLEAN, OBJECT, Type
+from ..strategies import binding_pattern, generator, known, maybe, nested, pick, syntax_ok, variable
+from ..types import ANY, ARRAY, BOOLEAN, OBJECT, Type, Key
 
 LOOP_DECLARATIONS = st.sampled_from((DeclarationKind.VAR, DeclarationKind.LET))   # a for-header variable is reassigned by the afterthought
 
@@ -125,6 +126,20 @@ def for_of_loop(draw, b: Builder, iterable: Var) -> None:
         draw(nested(b))
 
 
+@generator("for_of_pattern_loop", family="control", weight=5, block=True, toggle="for-of", syntax="for-of-destructure")
+@st.composite
+def for_of_pattern_loop(draw, b: Builder) -> None:
+    """`for (let [a, b = d, ...r] of pairs) {...}`, `for (const {k, length} of objects) {...}`: a
+    destructuring pattern as the head of a for-of, over an array literal of values the pattern can
+    take apart (arrays for an array pattern, objects for an object pattern)."""
+    array = draw(st.booleans())
+    members = [draw(known(b, ARRAY if array else OBJECT)) for _ in range(draw(st.integers(1, 3)))]
+    iterable = b.create_array(members)
+    pattern, extra = draw(binding_pattern(b, array=array))
+    with b.for_each(ForEachKind.OF, iterable, pattern, extra, declaration=draw(each_declarations())):
+        draw(nested(b))
+
+
 @generator("repeat_loop", family="control", weight=10, block=True, source="CodeGenerators.swift:2982")
 @st.composite
 def repeat_loop(draw, b: Builder) -> None:
@@ -178,6 +193,44 @@ def try_catch(draw, b: Builder) -> None:
         with t.catch() as e:
             draw(nested(b))
             b.typeof(e)
+
+
+ERROR_KEYS = (Key("message"), Key("name"), Key("stack"), Key("cause"), Key("length"), Key("constructor"))
+
+
+@generator("catch_forms", family="control", weight=5, block=True)
+@st.composite
+def catch_forms(draw, b: Builder) -> None:
+    """The catch clauses that are not `catch (e)`: `catch ({message, name, ...rest})` over
+    whatever the body throws (mostly an error, whose keys the pattern mostly names),
+    `catch ([a, , b])` over an array thrown on purpose (a pattern over a value that is not
+    iterable throws from the clause itself, so nothing else runs in that try), and `catch {`
+    with no name for what was thrown. Each where the probed Rhino parses it."""
+    forms = [f for f, key in ((0, env.CATCH_PATTERN), (1, env.CATCH_PATTERN), (2, env.CATCH_UNBOUND)) if syntax_ok(key)]
+    form = pick(draw, forms) if forms else None
+    with b.try_() as t:
+        if form == 1:
+            b.throw(draw(known(b, ARRAY)))
+            pattern, _ = draw(binding_pattern(b, array=True, extras=False))
+            with t.catch_pattern(pattern):
+                draw(nested(b))
+            return
+        draw(nested(b))
+        if draw(maybe(0.5)):
+            b.throw(draw(known(b, OBJECT)))
+        if form == 0:
+            pattern, _ = draw(binding_pattern(b, array=False, keys=st.sampled_from(ERROR_KEYS), extras=False))
+            with t.catch_pattern(pattern):
+                draw(nested(b))
+        elif form == 2:
+            with t.catch_unbound():
+                draw(nested(b))
+        else:
+            with t.catch():
+                draw(nested(b))
+        if draw(maybe(0.2)):
+            with t.finally_():
+                draw(nested(b))
 
 
 @generator("try_finally", family="control", weight=5, block=True, source="CodeGenerators.swift:3099")

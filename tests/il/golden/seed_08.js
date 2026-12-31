@@ -1,86 +1,119 @@
-// [undefined]
-let v0 = undefined;
 // [builtin_object_instance]
-let f2 = Array;
-var arr3 = new f2(16);
+var arr3 = new Array(16);
 let f4 = Set;
-new f4();
+let o5 = new f4();
 // [string]
 let s6 = "-0";
-let s7 = "򄵵ÅMþ";
 // [do_while_loop]
 let n9 = 0;
 do {
-    let arr11 = [];
-    var arr12 = arr11;
-    var f13 = function (p14) {
-        let n15 = 10.5;
-        const n16 = n15;
-        var n19 = p14 + 1;
-        let v20 = n16++;
-        var v21 = v20;
-        return n16 + n19;
+    var f11 = function (p12, p13) {
+        const s14 = "";
+        const s15 = p12 + s14;
+        return s15;
     };
-    var n23 = 1;
-    try {
-        var v24 = f13(n23);
-        let n25 = arr12.push(v24);
-    } catch (e26) {
-        var v27 = e26.name;
-        let n28 = arr12.push(v27);
+    const arr16 = [];
+    var v17 = arr16;
+    for (let i18 = 0; i18 < 4; i18++) {
+        let v20 = f11(s6, i18);
+        v17.push(v20);
     }
-    var n29 = 1000000000000.0;
-    try {
-        arr12.push(f13(n29));
-    } catch (e32) {
-        arr12.push(e32.name);
-    }
-    arr11[6] >>>= 16;
+    const n22 = 3;
+    const n24 = v17.push(f11(s6, n22));
+    let v25 = f11(s6, s6);
+    var n26 = v17.push(v25);
+    v17 = f11;
     n9++;
 } while ((() => {
-    const b37 = n9 < 5;
-    return b37;
+    var b29 = n9 < 10;
+    return b29;
 })());
-__probe("step", n9, s7, s6, f4, arr3, f2);
-// [binary]
-var n38 = n9 | s7;
-__probe("step", n38, n9, s7, s6, f4, arr3);
-// [regexp_constructor]
-const o42 = RegExp("\\u0130(?:(?<=.\\u00E9[\\w0]\\P{White_Space}|\\..[\\s]\\(|A))", "u");
-let s43 = "İ\nİ";
-var v44 = o42.exec(s43);
-const v45 = v44;
-__probe("step", v45, v44, s43, o42, n38, n9);
-// [update]
-n9 %= 0o33010;
-__probe("step", v45, v44, s43, o42, n38, n9);
-// [array]
-const arr47 = [16, RegExp];
-function f48(p49, p50 = arr47, p51) {
-    let v52 = v45[42];
-    return v0;
+__probe("step", n9, s6, o5, f4, arr3);
+// [data_view]
+var o32 = new ArrayBuffer(16);
+var o33 = o32;
+var f34 = DataView;
+var o35 = new f34(o33);
+var o36 = o35;
+var n37 = 15;
+try {
+    const n38 = o36.getInt8(n37);
+    var n39 = n38;
+} catch (e40) {
+    __probe("catch", e40, n37, o36, o35, f34, o33);
 }
-function f53(p54, p55, p56, p57) {
-    const n58 = --n9;
-    var o60 = {
-        __proto__: p56,
+__probe("step", n37, o36, o35, f34, o33, o32);
+// [regexp_tree]
+let o41 = /(?:$)+(c|(?=\b\p{Ll}\P{White_Space}\.)(?=(?:\1)|\(A)(?<=[^\W\u017F]x\/)[\D0-9a-z\-]{2,3}?)/gu;
+// [regexp_exec]
+const s42 = "0zcc0ca-ac0-99aax";
+var v43 = o41.exec(s42);
+var v44 = v43;
+let v45 = v44?.index;
+var v46 = v45;
+var v48 = v44?.input;
+var v49 = v44?.groups;
+let v50 = v49?.g2;
+var v51 = v50;
+__probe("step", v51, v50, v49, v48, v46, v45);
+// [super_property_update]
+o35 - v43;
+var o54 = {
+    __proto__: o5,
+    m() {
+        super.c ??= v45;
+    },
+};
+var v56 = o54["m"]();
+__probe("step", o54, v51, v50, v49, v48, v46);
+// [promise_combinator]
+o41[-1];
+let f59 = Promise;
+const arr60 = [];
+const o61 = f59.all(arr60);
+var f62 = function (p63) {
+    __probe("step", p63, f62, o61, arr60, f59, v56);
+    return Promise.reject(p63);
+};
+var f66 = function (p67) {
+    __probe("step", p67, f66, f62, o61, arr60, f59);
+    return p67;
+};
+var o68 = o61.then(f62, f66);
+var o69 = o68;
+__probe("step", o69, o68, f66, f62, o61, arr60);
+function f70(p71, p72) {
+    const arr73 = [-1, 9007199254740992, 5, 4];
+    const v74 = "򄵵ÅMþ" && v56;
+    return v45;
+}
+function f75(p76, p77, {a: p78 = n9} = o36, p79) {
+    let n82 = 65536;
+    let n83 = 5e-324;
+    var n84 = -1000;
+    let n85 = Math.sqrt(1000);
+    const n86 = Math.max(1000, n82);
+    var n87 = +n84;
+    -Math.trunc(n83);
+    1000 << n87;
+    o41[5] = f66;
+    var o93 = {
+        __proto__: o54,
         m() {
-            super.d %= 0;
+            super[o68];
         },
     };
-    var s61 = "m";
-    var v62 = o60[s61]();
-    const arr63 = [];
-    [p56, v62];
-    return "\\u0130(?:(?<=.\\u00E9[\\w0]\\P{White_Space}|\\..[\\s]\\(|A))";
+    o93["m"]();
+    const n96 = o93 / o69;
+    return 0;
 }
-for (let i65 = 0; i65 < 10; i65++) {
-    var v67 = f48(v44, v44, s7);
+for (let i97 = 0; i97 < 100; i97++) {
+    f70("m", 0);
 }
-for (let i68 = 0; i68 < 10; i68++) {
-    const s70 = f53(s43, 16, arr3, arr47);
+for (let i100 = 0; i100 < 100; i100++) {
+    f75(i100, o69, o32, o33);
 }
-__probe("warm", f53, f48, arr47, v45, v44, s43);
-let s71 = f53(s43, n38, v44, arr47);
-f48(arr47, arr47, "\\u0130(?:(?<=.\\u00E9[\\w0]\\P{White_Space}|\\..[\\s]\\(|A))");
-__probe("end", s71, f53, f48, arr47, v45, v44);
+__probe("warm", f75, f70, o69, o68, f66, f62);
+let n103 = f75(16, o32, arr3, ArrayBuffer);
+const v104 = f70("m", v46);
+__probe("end", v104, n103, f75, f70, o69, o68);

@@ -4,6 +4,7 @@ Rhino jar, the coverage curve, and whether the run had plateaued."""
 from __future__ import annotations
 
 import json
+import re
 import math
 
 import pytest
@@ -76,6 +77,10 @@ def test_a_harness_run_records_a_curve_and_the_jars_coverage(cov_client, tmp_pat
     cov = summary["coverage"]
     assert 0 < cov["lines"][0] < cov["lines"][1] and "org.mozilla.javascript.optimizer" in cov["packages"]
     assert cov["missed"] and all(l_cov < l_tot for _, l_cov, l_tot, _, _ in cov["missed"])
+    # every class with a line never run is kept (40 were, until 2026-12-30), and those never entered are totalled
+    assert len(cov["missed"]) > 100 and sum(l_tot - l_cov for _, l_cov, l_tot, _, _ in cov["missed"]) == cov["lines"][1] - cov["lines"][0]
+    text = coverage.format_summary(cov, missed=5)
+    assert "classes never entered: " in text and len(re.findall(r"(?m)^ +\d+ of +\d+ lines  ", text)) == 5, text
     assert json.loads((tmp_path / "corpus" / "last-run.json").read_text())["coverage"]["lines"] == cov["lines"]
 
 

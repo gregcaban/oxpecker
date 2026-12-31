@@ -1,60 +1,38 @@
-// [integer]
-var n0 = 4294967294;
 // [symbol]
-var f1 = Symbol;
-const v2 = f1.toStringTag;
-// [boolean]
-let b3 = true;
-// [string]
-var s4 = "×Ö¸æQ9";
+var v2 = Symbol.toStringTag;
 // [bigint]
-let big5 = 65536n;
-// [builtin_object_instance]
-let f6 = WeakSet;
-const o7 = new f6();
-// [with_statement]
-with (o7) {
-    o7[f6] = s4;
-}
-__probe("step", o7, f6, big5, s4, b3, v2);
-// [simple_for_loop]
-for (var i9 = 0; (() => {
-    var n10 = 7;
-    var b11 = i9 < n10;
-    return b11;
-})(); (() => {
-    const n13 = i9++;
-})()) {
-    var s18 = "a";
-    for (let i19 = 0; i19 < 1; i19++) {
-        s18 += 1.5;
-    }
-    s18 + 1;
-}
-__probe("step", o7, f6, big5, s4, b3, v2);
-// [function_call]
-const v24 = f1(s4, n0, s4);
-__probe("step", v24, o7, f6, big5, s4, b3);
-// [number_computation]
-var o25 = Math;
-var n27 = ~10;
-var n28 = n27 << n27;
-let n29 = +n28;
-var b30 = !10;
-const n31 = o25.sqrt(n28);
-__probe("step", n31, b30, n29, n28, n27, o25);
-// [promise_settled]
-const o34 = Promise.reject(b30);
-// [promise_then]
-var f35 = function (p36) {
-    __probe("step", p36, f35, o34, n31, b30, n29);
-    var o38 = Promise.resolve(p36);
-    return o38;
+const big5 = 65536n;
+// [activation_pair]
+var f6 = function (p7, p8) {
+    var n10 = 3;
+    const n11 = 256;
+    let n12 = n11;
+    const n13 = p7 % p7;
+    n10 = n13;
+    return n10 + n12;
 };
-var f39 = function (p40) {
-    __probe("step", p40, f39, f35, o34, n31, b30);
-    return n28;
+var f15 = function (p16, p17) {
+    const n20 = arguments.length;
+    var n22 = 3;
+    var n23 = 256;
+    let n24 = n23;
+    n22 = p16 % p16;
+    return n22 + n24;
 };
-const o41 = o34.then(f35, f39);
-var o42 = o41;
-__probe("step", o42, o41, f39, f35, o34, n31);
+const n28 = f6(3, 3);
+const n29 = f15(3, 3);
+var arr30 = [n28, n29];
+const arr31 = arr30;
+__probe("step", arr31, arr30, n29, n28, f15, f6);
+// [unbound_function_call]
+const f32 = Symbol.bind(v2);
+__probe("step", f32, arr31, arr30, n29, n28, f15);
+// [reassignment]
+f15 = f6;
+__probe("step", f32, arr31, arr30, n29, n28, f15);
+// [bigint]
+const big33 = 4294967296n;
+__probe("step", big33, f32, arr31, arr30, n29, n28);
+// [element_retrieval]
+let v34 = v2[3];
+__probe("step", v34, big33, f32, arr31, arr30, n29);

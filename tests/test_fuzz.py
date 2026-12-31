@@ -508,3 +508,34 @@ def test_loop_runs_against_rhino(harness, tmp_path: Path):
                    findings_dir=tmp_path / "findings", shrink_budget=20, quiet=True)
     assert summary["runs"] == 12
     assert (tmp_path / "corpus" / "coverage.exec").exists()
+
+
+def test_a_finding_one_jvm_does_not_show_again_is_recorded_as_unconfirmed(tmp_path: Path):
+    """The shrink process runs the modes in one JVM. A hard verdict it does not see again (the
+    order of a Java object's members differs between the JVMs of a campaign with one per mode, not
+    between the modes) is answered with the verdict it had there, and the loop's record of it goes
+    to unconfirmed.jsonl and unconfirmed-<sig>.js: not among the hard findings, and not lost."""
+    from oxpecker import findings
+    from oxpecker import fuzz as loop
+
+    drawn = None
+    for seed in range(20):
+        drawn = draw_lineage(OPTIONS, STEPS, seed=seed)
+        if drawn is not None:
+            break
+    lineage, choices = drawn
+    saved = dict(loop._SHRINK)
+    loop._SHRINK.update(options=OPTIONS, runner=lambda l: Observation(Verdict(EQUAL), FakeRun(), 0, {}, {}))
+    try:
+        report = loop.shrink_finding(encode(choices), lineage.cap, "hard:trace[] arg")
+    finally:
+        loop._SHRINK.clear()
+        loop._SHRINK.update(saved)
+    assert report == {"unconfirmed": "EQUAL"}
+
+    seen = Verdict(HARD, ["trace[0] arg1 \"nan\" vs \"stringArray\""])
+    path = findings.record(lineage, FakeRun(), seen, out_dir=tmp_path, reproducer=True, unconfirmed=report["unconfirmed"])
+    assert path.name.startswith("unconfirmed-") and not (tmp_path / "hard.jsonl").exists()
+    assert "run again in one JVM: EQUAL" in path.read_text() and "oxpecker-expect" not in path.read_text()
+    record, = [json.loads(ln) for ln in (tmp_path / "unconfirmed.jsonl").read_text().splitlines()]
+    assert record["one_jvm"] == "EQUAL" and record["verdict"]["kind"] == HARD and record["source"] == lineage.source

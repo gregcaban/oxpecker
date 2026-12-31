@@ -121,10 +121,12 @@ def jar_coverage(report: dict[str, Any]) -> dict[str, Any]:
     packages = bucket.get("packages", {})
     out: dict[str, Any] = {"lines": [0, 0], "branches": [0, 0], "methods": [0, 0],
                            "reachable": {"lines": [0, 0], "branches": [0, 0], "methods": [0, 0]}, "packages": {},
-                           # the classes with the most lines never run, nested classes folded in
+                           # every class with a line never run, most first, nested classes folded in. All of
+                           # them: with the first 40 kept, a class that left one run's list read as fully
+                           # covered when two runs were compared class by class
                            "missed": sorted(([cls, l_cov, l_tot, b_cov, b_tot] for cls, (l_cov, l_tot, b_cov, b_tot)
                                              in bucket.get("classLines", {}).items() if l_tot > l_cov),
-                                            key=lambda c: c[1] - c[2])[:40]}
+                                            key=lambda c: c[1] - c[2])}
     for pkg, (m_cov, m_tot, b_cov, b_tot, l_cov, l_tot) in sorted(packages.items()):
         out["packages"][pkg] = {"lines": [l_cov, l_tot], "branches": [b_cov, b_tot], "methods": [m_cov, m_tot]}
         sums = [out] + ([] if pkg.startswith(UNREACHABLE) else [out["reachable"]])
@@ -161,6 +163,9 @@ def format_summary(cov: dict[str, Any], rows: list[dict[str, Any]] | None = None
         lines.append(f"  most lines never run:")
         for cls, l_cov, l_tot, b_cov, b_tot in cov["missed"][:missed]:
             lines.append(f"    {l_tot - l_cov:5} of {l_tot:5} lines  {cls.replace('org.mozilla.javascript.', '')}")
+        never = [c for c in cov["missed"] if c[1] == 0]
+        lines.append(f"  classes never entered: {len(never)} of {len(cov['missed'])} with a line never run, "
+                     f"{sum(c[2] for c in never)} lines")
     s = cov.get("curve") or {}
     if s.get("verdict"):
         if "seconds" in s:

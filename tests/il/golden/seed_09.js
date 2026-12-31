@@ -1,39 +1,74 @@
 // [array]
-const arr0 = [];
+var arr0 = [];
 // [symbol]
-const s2 = "\\";
-const v3 = Symbol.for(s2);
-// [builtin_function]
-var f4 = parseInt;
+var s2 = "\\";
 // [builtin_object_instance]
-var o6 = new WeakSet();
+var v3 = Symbol.for(s2);
+const f5 = WeakSet;
+var o6 = new f5();
 // [number_computation]
-var n9 = 2;
-const s10 = s2 && s2;
-var n11 = Math.sqrt(s10);
-Math.sqrt(s2);
-__probe("step", s10, n9, o6, f4, v3, s2);
-// [trivial_function]
-var f13 = function () {
-    return n11;
+let o8 = Math;
+const n11 = o8.sqrt(s2 && s2);
+var n12 = o8.sqrt(s2);
+__probe("step", n12, n11, o8, o6, f5, v3);
+// [typed_array]
+var o15 = new Int8Array(35);
+__probe("step", o15, n12, n11, o8, o6, f5);
+// [builtin]
+let f17 = EvalError;
+__probe("step", f17, o15, n12, n11, o8, o6);
+// [super_property_update]
+var o19 = {
+    __proto__: o6,
+    m() {
+        super.f ??= 2;
+    },
 };
-__probe("step", f13, n11, s10, n9, o6, f4);
-// [integer]
-var n14 = 0xbfffffff;
-__probe("step", n14, f13, n11, s10, n9, o6);
-// [computed_property_update]
-o6[n14] %= n14;
-__probe("step", n14, f13, n11, s10, n9, o6);
-function f15(p16, p17, p18, p19 = Math) {
-    var n21 = 0;
-    return n14;
+const s20 = "m";
+let v21 = o19[s20]();
+__probe("step", v21, s20, o19, f17, o15, n12);
+// [array_holes]
+const arr22 = [, ,];
+let arr23 = arr22;
+__probe("step", arr23, arr22, v21, s20, o19, f17);
+// [int32_coerce]
+const n24 = 0xffffffff;
+const n25 = n12 & n24;
+__probe("step", n25, n24, arr23, arr22, v21, s20);
+// [compare_with_if_else]
+const b26 = 35 == Int8Array;
+if (b26) {
+} else {
+    var o30 = {
+        __proto__: o6,
+        m() {
+            super[42] >>= n24;
+        },
+    };
+    o30["m"]();
+    var n34 = 1073741823;
+    s20 ?? n34;
 }
-for (let i22 = 0; i22 < 10; i22++) {
-    var n24 = 4;
-    let b25 = i22 == n24;
-    if (b25) {
-        f4.call(arr0, s2);
+__probe("step", b26, n25, n24, arr23, arr22, v21);
+function f36(p37, p38, p39) {
+    function f40(p41, p42, p43, p44) {
+        p44[v3] = o15;
+        return p42;
     }
-    f15(arr0, f13, s10, Math);
+    var v45 = f40(Int8Array, o8, n25, o15);
+    const b46 = delete arr0[8];
+    arr0[0] = n12;
+    v45[o6] = Symbol;
+    var n48 = 0;
+    return arr0;
 }
-__probe("end", f15, n14, f13, n11, s10, n9);
+for (let i49 = 0; i49 < 100; i49++) {
+    var n52 = i49 % 2;
+    var n53 = 0;
+    var b54 = n52 == n53;
+    if (b54) {
+        new Uint8Array(60);
+    }
+    f36("", Int8Array, n11);
+}
+__probe("end", f36, b26, n25, n24, arr23, arr22);

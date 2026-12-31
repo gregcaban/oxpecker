@@ -13,11 +13,12 @@ from __future__ import annotations
 from hypothesis import strategies as st
 
 from ..builder import Builder
-from ..environment import INTERESTING_STRINGS, Builtins, Keys, Methods, attr_name
-from ..ops import INCREMENTS, Context, Parameters, ProbeLabel, UnaryOperator
+from ..environment import INTERESTING_STRINGS, TEMPLATE_TEXTS, Builtins, Keys, Methods, attr_name
+from ..ops import INCREMENTS, Context, CreateNamedVariable, NamedVariableMode, Parameters, ProbeLabel, UnaryOperator
 from ..program import Var
-from ..strategies import generator, maybe, nested, operand, pick, variable
-from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING, SYMBOL
+from ..strategies import generator, known, maybe, nested, operand, pick, variable
+from ..types import ANY, ARRAY, FUNCTION, NUMBER, OBJECT, STRING, SYMBOL, Key
+from .calls import not_callable
 from .objects import INDEX_POOL, KEY_POOL, _scaffold, a_key
 
 INCREMENT_OPS = tuple(sorted(INCREMENTS, key=lambda op: op.name))
@@ -51,7 +52,7 @@ def tagged_template(draw, b: Builder) -> Var:
     """A tagged template: the tag is `String.raw`, a visible function, or a function that probes
     the strings array (and its `raw` twin) and returns one of its arguments."""
     values = draw(st.lists(operand(b), max_size=3))
-    parts = [draw(st.sampled_from(INTERESTING_STRINGS)) for _ in range(len(values) + 1)]
+    parts = [draw(st.sampled_from(INTERESTING_STRINGS + TEMPLATE_TEXTS)) for _ in range(len(values) + 1)]
     kind = draw(st.integers(0, 3))
     if kind == 0:
         tag = b.declare(b.get_property(b.builtin(Builtins.STRING), Keys.RAW))
@@ -170,6 +171,71 @@ def arguments_mutation(draw, b: Builder) -> Var:
     return b.declare(b.get_element(args, index))
 
 
+# ------------------------------------------------------------------------------- names found dynamically
+# What a named variable may be called: plain names, which are also keys the object generators
+# use, so an object met in a `with` often has one of them. No name of the global object's own.
+DYNAMIC_NAMES = tuple(Key(n) for n in ("a", "b", "c", "x", "y", "foo"))
+NAMED_MODES = (NamedVariableMode.GLOBAL, NamedVariableMode.VAR, NamedVariableMode.VAR, NamedVariableMode.LET, NamedVariableMode.CONST)
+
+
+@st.composite
+def a_callable(draw, b: Builder) -> Var:
+    """A function that can be called without `new`: a known one, or where that is a builtin
+    constructor that cannot (Map, Set), a new function that says what its receiver is."""
+    f = draw(known(b, FUNCTION))
+    if not not_callable(b, f):
+        return f
+    with b.plain_function(Parameters(0)) as (made, _):
+        b.do_return(b.typeof(b.this()))
+    return made
+
+
+@generator("dynamic_name_call", family="calls", weight=5, block=True, sloppy_only=True, toggle="with")
+@st.composite
+def dynamic_name_call(draw, b: Builder) -> Var | None:
+    """A variable with a chosen name (`var a = f;`, a bare `a = f;`, `let` or `const` where the
+    program has not used the name), then the name used where only the run can say what it
+    means: inside `with (o)` where `o` has a member of that name (called, so the member is the
+    callee and `o` the receiver; read; assigned), or in a function after an `eval` declared a
+    variable of that name, with a function made inside the evaluated code so that it is the same
+    whether the eval turns out direct (a local of the function) or not (the global one). The
+    name cannot be resolved when the code is compiled, which is another path through the
+    runtime than a variable in a slot."""
+    named = {i.op.identifier: i.op.mode for i in b.code if isinstance(i.op, CreateNamedVariable)
+             and i.op.mode in (NamedVariableMode.LET, NamedVariableMode.CONST)}
+    free = [n for n in DYNAMIC_NAMES if n not in named]            # a name `let` or `const` declared is not named again
+    if not free:
+        return None
+    name = draw(st.sampled_from(free))
+    taken = any(isinstance(i.op, CreateNamedVariable) and i.op.identifier == name for i in b.code)
+    mode = draw(st.sampled_from(NAMED_MODES[:3] if taken else NAMED_MODES))
+    lexical = mode in (NamedVariableMode.LET, NamedVariableMode.CONST)
+    outer = b.named_variable(name, mode, draw(a_callable(b)))
+    args = draw(st.lists(variable(b), max_size=2))
+    if lexical or draw(st.booleans()):                   # an evaluated `var` of a name that `let` declared is a SyntaxError
+        member = draw(a_callable(b))
+        with b.object_literal() as lit:
+            if draw(maybe(0.8)):                         # one time in five the object does not have it: the outer one is found
+                lit.add_property(name, member)
+        with b.with_(lit.result):
+            result = b.declare(b.call_function(outer, args))
+            b.declare(b.typeof(outer))
+            if mode is not NamedVariableMode.CONST and draw(maybe(0.3)):
+                b.reassign(outer, draw(a_callable(b)))
+                b.declare(b.call_function(outer, args))
+            draw(nested(b))
+        return result
+    with b.plain_function(Parameters(0)) as (f, _):
+        with b.code_string() as cs:
+            with b.plain_function(Parameters(0)) as (local, _):
+                b.do_return(b.typeof(b.this()))
+            b.named_variable(name, NamedVariableMode.VAR, local)
+        b.call_function(b.builtin(Builtins.EVAL), [cs.result])
+        b.declare(b.typeof(outer))
+        b.do_return(b.call_function(outer, args))
+    return b.declare(b.call_function(f, []))
+
+
 # ------------------------------------------------------------------------------- proxies
 # trap name -> how many arguments the trap receives (and Reflect's method of the same name takes)
 TRAPS: tuple[tuple[str, int], ...] = (
@@ -178,12 +244,29 @@ TRAPS: tuple[tuple[str, int], ...] = (
     ("apply", 3), ("construct", 3))
 
 
+DESCRIPTOR_FLAGS = (Key("writable"), Key("enumerable"), Key("configurable"))
+
+
+@st.composite
+def descriptor(draw, b: Builder) -> Var:
+    """A data descriptor: `{value: v, writable: ..., enumerable: ..., configurable: ...}` with
+    some of the flags left out."""
+    value = draw(variable(b))
+    flags = [(k, b.load_bool(draw(st.booleans()))) for k in DESCRIPTOR_FLAGS if draw(maybe(0.6))]
+    with b.object_literal() as lit:
+        lit.add_property(Key("value"), value)
+        for k, flag in flags:
+            lit.add_property(k, flag)
+    return lit.result
+
+
 @generator("proxy_operations", family="objects", weight=8, block=True)
 @st.composite
 def proxy_operations(draw, b: Builder) -> Var:
     """A proxy whose traps probe and forward to `Reflect`, over an object or a function, then
-    operations that reach the traps with string, index and symbol keys: read, write, `in`,
-    `delete`, the key list, a descriptor, the prototype, a call or a construction; or
+    operations that reach the traps with string, index and symbol keys: read, write (an
+    assignment or `Reflect.set`), `in`, `delete`, the key list, a descriptor read or defined,
+    the prototype read or set, a call or a construction; or
     `Proxy.revocable`, revoked before use. In a try: a trap that breaks an invariant throws."""
     reflect = b.builtin(Builtins.REFLECT)
     callable_target = draw(maybe(0.3))
@@ -196,11 +279,16 @@ def proxy_operations(draw, b: Builder) -> Var:
             continue
         with b.plain_function(Parameters(n), types=[ANY] * n) as (f, args):
             b.probe()
-            if draw(maybe(0.85)):
-                b.do_return(b.call_method(reflect, method, list(args)))
+            if method is Methods.REFLECT_GET_OWN_PROPERTY_DESCRIPTOR and draw(maybe(0.4)):
+                b.do_return(draw(descriptor(b)))          # a descriptor of the trap's own, which the target may not have
+            elif draw(maybe(0.85)):
+                # `set` forwards without its receiver most of the time: with it, upstream Rhino
+                # (a2b607f3c5) calls the trap again from Reflect.set until the stack is gone
+                forwarded = args[:3] if method is Methods.REFLECT_SET and draw(maybe(0.85)) else args
+                b.do_return(b.call_method(reflect, method, list(forwarded)))
             else:
                 b.do_return(draw(variable(b)))
-        handlers.append((Keys.get(attr_name(name)), f))
+        handlers.append((Key(name), f))          # the trap's own name: the registry's key SET is the constructor `Set`
     with b.object_literal() as handler:
         for key, f in handlers:
             if key is not None:
@@ -215,7 +303,8 @@ def proxy_operations(draw, b: Builder) -> Var:
     else:
         p = b.declare(b.construct(proxy_ctor, [target, handler.result]))
     with b.try_() as t:
-        for form in draw(st.lists(st.integers(0, 11 if callable_target else 9), min_size=1, max_size=4)):
+        forms = (*range(10), 12, 13, 14, 1, 5) + ((10, 11) if callable_target else ())
+        for form in draw(st.lists(st.sampled_from(forms), min_size=1, max_size=4)):
             key = draw(variable(b, draw(st.sampled_from((STRING, SYMBOL, NUMBER)))))
             if form == 0:
                 b.declare(b.get_computed(p, key))
@@ -238,6 +327,15 @@ def proxy_operations(draw, b: Builder) -> Var:
             elif form == 9:
                 proto = Methods.REFLECT_GET_PROTOTYPE_OF if draw(st.booleans()) else Methods.REFLECT_PREVENT_EXTENSIONS
                 b.declare(b.call_method(reflect, proto, [p]))
+            elif form == 12:
+                b.declare(b.call_method(reflect, Methods.REFLECT_SET, [p, key, draw(variable(b))]))
+            elif form == 13:
+                b.declare(b.call_method(reflect, Methods.REFLECT_DEFINE_PROPERTY, [p, key, draw(descriptor(b))]))
+            elif form == 14:
+                # null or a new object, never a visible one: Rhino does not refuse a cycle made
+                # through a proxy (the target as its own prototype), and the next lookup never ends
+                proto = b.load_null() if draw(maybe(0.3)) else b.construct(b.builtin(Builtins.OBJECT), [])
+                b.declare(b.call_method(reflect, Methods.REFLECT_SET_PROTOTYPE_OF, [p, proto]))
             elif form == 10:        # through Reflect: the proxy's static type is an object, and a call of one does not verify
                 b.declare(b.call_method(reflect, Methods.REFLECT_APPLY, [p, draw(variable(b)), b.create_array(draw(st.lists(variable(b), max_size=2)))]))
             else:
